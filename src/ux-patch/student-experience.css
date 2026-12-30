@@ -18,6 +18,12 @@
 .eslr-portal .esls-progress>span{display:block;height:100%;background:#9087ff;border-radius:20px}
 .eslr-portal .esls-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:9px;background:#5949d9;color:#fff;font-size:15px;font-weight:700;white-space:normal}
 .eslr-portal .esls-primary:hover{background:#6959e9}
+.eslr-portal .esls-resume-mastery{margin-top:12px;padding-top:10px;border-top:1px solid var(--esls-line)}
+.eslr-portal .esls-resume-mastery-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:750;color:#7dd3fc;margin:0 0 2px}
+.eslr-portal .esls-resume-actions{display:flex;flex-direction:column;gap:8px;min-width:176px}
+.eslr-portal .esls-secondary{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:9px 14px;border-radius:9px;background:#0f2238;border:1px solid #38bdf8;color:#bae6fd;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background-color .15s ease,color .15s ease}
+.eslr-portal .esls-secondary:hover{background:#15304f;color:#e0f2fe}
+.eslr-portal .esls-secondary:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 .eslr-portal .esls-paths h2{font-size:clamp(22px,2.6vw,30px);font-weight:800;line-height:1.25;margin-bottom:6px}
 .eslr-portal .esls-path-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
 .eslr-portal .esls-path-grid button{display:flex;align-items:center;gap:12px;text-align:left;min-height:92px;padding:16px;background:var(--esls-panel);border:1px solid var(--esls-line);border-radius:12px;color:var(--esls-text);min-width:0}
@@ -90,7 +96,8 @@
  .eslr-portal .eslr-main .pc-tool-arrow{display:none}
  .eslr-portal .esls-resume{grid-template-columns:40px minmax(0,1fr);gap:12px}
  .eslr-portal .esls-resume-icon{width:40px;height:40px}
- .eslr-portal .esls-resume .esls-primary{grid-column:1/-1;width:100%}
+ .eslr-portal .esls-resume-actions{grid-column:1/-1;width:100%;min-width:0}
+ .eslr-portal .esls-resume .esls-primary,.eslr-portal .esls-resume .esls-secondary{width:100%}
  .eslr-portal .esls-footer-inner{gap:16px}
  .eslr-portal .esls-footer-brand,.eslr-portal .esls-institution{grid-column:1/-1}
 }

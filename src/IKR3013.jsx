@@ -1,6 +1,10 @@
 import ModuleMenu, { ModuleAction } from './ModuleMenu';
+import { getJtmPdf } from './data/jtmPdfLinks.js';
 import ModulePhotoGuide from './ModulePhotoGuide';
 import React, { useState, useEffect, useRef } from 'react';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import TopicMasteryGate from './mastery/TopicMasteryGate';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
 import { 
   Cpu, 
   CircuitBoard, 
@@ -485,7 +489,7 @@ const quizQuestions = [
   {
     question: "Apakah yang berkemungkinan besar terjadi jika jumlah Watt PSU yang anda beli terlalu kecil berbanding kuasa sebenar yang diperlukan oleh keseluruhan sistem PC anda?",
     options: ["Grafik dalam permainan menjadi lebih jelas", "Ruang storan SSD akan meningkat", "Komputer akan mati dengan sendirinya (shut down) apabila memproses kerja atau permainan grafik yang berat", "Tiada apa-apa terjadi"],
-    correct: 3
+    correct: 2
   },
 
   // --- TAMBAHAN 10 SOALAN: SISTEM PENYEJUKAN ---
@@ -595,13 +599,276 @@ const quizQuestions = [
   }
 ];
 
+// Soalan tambahan berasaskan PDF rasmi JTM: IKR3013/KP(4/5) (ms 110-125)
+const ikr3013Kp4Questions = [
+  {
+    question: "Apakah tujuan utama Perisian Aplikasi (Application Software) dalam sesebuah sistem komputer?",
+    options: [
+      "Mengawal voltan bekalan kuasa pada papan induk",
+      "Membantu pengguna menjalankan tugas khusus seperti pemprosesan perkataan, pengurusan data dan komunikasi",
+      "Menggantikan fungsi fizikal unit pemprosesan pusat (CPU)",
+      "Menyejukkan komponen dalaman semasa beban kerja tinggi"
+    ],
+    correct: 1,
+    difficulty: "Mudah",
+    explanation: "Perisian aplikasi direka untuk membantu pengguna menjalankan tugas khusus seperti menghasilkan dokumen, memproses laporan, pengiraan akaun, grafik dan komunikasi."
+  },
+  {
+    question: "Berdasarkan kategori perisian aplikasi dalam Microsoft Office Suite, perisian manakah yang dikelaskan sebagai Spreadsheet Software untuk pengiraan baris dan lajur?",
+    options: ["Microsoft Office Word", "Microsoft Office Excel", "MySQL", "Microsoft Office PowerPoint"],
+    correct: 1,
+    difficulty: "Mudah",
+    explanation: "Spreadsheet Software digunakan untuk pengiraan nombor dalam keadaan row dan columns serta aktiviti kewangan seperti bajet. Contohnya ialah Microsoft Office Excel."
+  },
+  {
+    question: "Dalam ekosistem Google Workspace, aplikasi manakah yang digunakan khusus untuk penyimpanan fail awan?",
+    options: ["Google Docs", "Google Sheets", "Google Slides", "Google Drive"],
+    correct: 3,
+    difficulty: "Mudah",
+    explanation: "Google Drive berfungsi untuk penyimpanan fail awan, manakala Google Docs untuk pemprosesan perkataan, Google Sheets untuk lembaran kerja, dan Google Slides untuk pembentangan."
+  },
+  {
+    question: "Apakah ciri utama perisian yang dilesenkan di bawah kategori Shareware?",
+    options: [
+      "Tidak boleh dipasang pada mana-mana komputer berbilang pengguna",
+      "Percuma sepenuhnya tanpa had masa dan tanpa sebarang bayaran",
+      "Boleh disalin dan digunakan dalam tempoh tertentu, kemudian dikenakan bayaran jika mahu meneruskan penggunaan",
+      "Perisian umum yang dilarang sama sekali daripada dibuat salinan"
+    ],
+    correct: 2,
+    difficulty: "Sederhana",
+    explanation: "Shareware membolehkan pengguna mencuba perisian dalam tempoh tertentu. Selepas tempoh tamat, bayaran dikenakan kepada pengeluar untuk meneruskan penggunaan serta menerima kemas kini dan servis."
+  },
+  {
+    question: "Manakah antara berikut paling tepat menerangkan Perisian Aplikasi berasaskan Web?",
+    options: [
+      "Berjalan di atas pelayar web tanpa perlu dipasang pada komputer dan dihoskan pada pelayan",
+      "Hanya boleh dibuka menggunakan cakera optik CD/DVD tanpa sambungan Internet",
+      "Perisian sistem yang disimpan di dalam cip BIOS papan induk",
+      "Tidak memerlukan pelayar web kerana bertindak sebagai pemacu perkakasan"
+    ],
+    correct: 0,
+    difficulty: "Sederhana",
+    explanation: "Aplikasi berasaskan web seperti Gmail, Canva dan Trello berjalan di atas pelayar web tanpa pemasangan setempat dan sering dikemas kini secara automatik oleh pembekal."
+  },
+  {
+    question: "Apakah fungsi pemacu peranti (Device Driver) dalam perisian utiliti komputer?",
+    options: [
+      "Menyimpan dokumen pengguna secara kekal di dalam storan awan",
+      "Membolehkan sistem operasi berinteraksi dengan perkakasan tertentu",
+      "Mengimbas dan memadam fail sementara daripada pelayar web",
+      "Menukarkan dokumen teks menjadi slaid pembentangan"
+    ],
+    correct: 1,
+    difficulty: "Mudah",
+    explanation: "Pemacu peranti (drivers) ialah perisian khusus yang membolehkan sistem operasi berkomunikasi dan mengendalikan perkakasan seperti pencetak, kad grafik atau papan kekunci."
+  },
+  {
+    question: "Berapakah kekerapan minimum yang disyorkan untuk menjalankan imbasan Check Disk pada cakera keras bagi memastikan kelompok cluster berada dalam keadaan baik?",
+    options: [
+      "Sekurang-kurangnya sekali setiap lima tahun",
+      "Sekurang-kurangnya sekali setiap bulan",
+      "Hanya apabila papan induk baharu ditukar",
+      "Setiap kali komputer dihidupkan dari mod tidur"
+    ],
+    correct: 1,
+    difficulty: "Sederhana",
+    explanation: "Imbasan Check Disk harus dilakukan sekurang-kurangnya sekali setiap bulan untuk memastikan cluster pada cakera keras berada dalam keadaan baik. Defragmentasi pula mengatur semula data bagi meningkatkan kelajuan akses."
+  },
+  {
+    question: "Antara berikut, perisian utiliti rangkaian manakah yang berfungsi mengawal akses rangkaian untuk melindungi komputer daripada akses tidak sah?",
+    options: ["Defragmentasi cakera", "Task Manager", "Firewall", "Disk Clean-Up"],
+    correct: 2,
+    difficulty: "Mudah",
+    explanation: "Firewall mengawal akses rangkaian bagi melindungi komputer daripada akses tidak sah, manakala VPN membolehkan sambungan rangkaian selamat melalui Internet dan Task Manager mengurus penggunaan memori."
+  },
+  {
+    question: "Dalam ujian prestasi (Performance Test), jenis ujian manakah yang menguji sistem di bawah keadaan melampau atau di luar had biasa untuk melihat tindak balasnya?",
+    options: [
+      "Ujian beban (Load testing)",
+      "Ujian tekanan (Stress testing)",
+      "Ujian ketahanan (Endurance testing)",
+      "Ujian antara muka pengguna (UI testing)"
+    ],
+    correct: 1,
+    difficulty: "KBAT",
+    explanation: "Stress testing menguji sistem di bawah beban melampau atau luar had biasa. Load testing menilai ramai pengguna serentak, manakala Endurance testing menilai prestasi dalam tempoh masa yang lama."
+  },
+  {
+    question: "Apakah tujuan utama Ujian Fungsi Perisian Komputer (Computer Peripherals Functionality Test)?",
+    options: [
+      "Mengukur penggunaan kuasa elektrik rumah secara keseluruhan",
+      "Menguji semua perkakasan yang disambungkan seperti pencetak, pengimbas dan UPS agar berfungsi dengan baik",
+      "Menulis semula kod sumber sistem operasi dari awal",
+      "Memadam lesen perisian komersial secara automatik"
+    ],
+    correct: 1,
+    difficulty: "Sederhana",
+    explanation: "Computer Peripherals Functionality Test memastikan peranti persisian seperti pencetak, pengimbas dan UPS beroperasi dengan baik (contohnya lampu kuasa pencetak menyala, kabel disambung dan dokumen berjaya dicetak)."
+  }
+];
+
+// Soalan tambahan berasaskan PDF rasmi JTM: IKR3013/KP(5/5) (ms 130-141)
+const ikr3013Kp5Questions = [
+  {
+    question: "Apakah definisi Senarai Semak Pemasangan Sistem Komputer?",
+    options: [
+      "Sejenis perisian antivirus untuk mengimbas fail luaran",
+      "Panduan langkah demi langkah untuk memastikan semua komponen perkakasan dan perisian dipasang dengan betul serta berfungsi",
+      "Jadual harga pasaran bagi perkakasan komputer baharu",
+      "Dokumen iklan untuk mempromosikan kedai servis komputer"
+    ],
+    correct: 1,
+    difficulty: "Mudah",
+    explanation: "Senarai semak pemasangan ialah panduan langkah demi langkah yang membantu memastikan semua komponen dipasang dengan betul, mengurangkan risiko kesilapan dan mempercepat penyelesaian masalah."
+  },
+  {
+    question: "Antara berikut, manakah BUKAN tujuan utama penyediaan Senarai Semak Pemasangan Sistem Komputer?",
+    options: [
+      "Mengelakkan kesilapan pada langkah kritikal",
+      "Menjimatkan masa melalui panduan yang tersusun",
+      "Menjamin kualiti pemasangan dan pengujian komponen",
+      "Menghapuskan keperluan menyimpan laporan atau dokumentasi"
+    ],
+    correct: 3,
+    difficulty: "Mudah",
+    explanation: "Empat tujuan utama senarai semak pemasangan ialah mengelakkan kesilapan, menjimatkan masa, menjamin kualiti, dan membantu dalam dokumentasi laporan pemasangan sistem."
+  },
+  {
+    question: "Bagaimanakah senarai semak pemasangan membantu juruteknik apabila berlaku kerosakan atau isu selepas pemasangan?",
+    options: [
+      "Membolehkan juruteknik mengenal pasti bahagian kesilapan dengan lebih cepat dan efisien",
+      "Menggantikan perkakasan yang rosak secara automatik tanpa pemeriksaan",
+      "Mempercepatkan putaran kipas penyejuk CPU secara kekal",
+      "Menyembunyikan ralat daripada pengetahuan pengguna"
+    ],
+    correct: 0,
+    difficulty: "Sederhana",
+    explanation: "Senarai semak membantu penyelesaian masalah yang lebih mudah kerana juruteknik boleh mengesan langkah mana yang belum atau tersilap dilaksanakan."
+  },
+  {
+    question: "Dalam contoh Senarai Semak Pemasangan Sistem Komputer, apakah yang disemak pada kategori 'Kuasa On Sistem'?",
+    options: [
+      "Menentukan saiz fon bagi logo syarikat pada laporan",
+      "Menghidupkan sistem untuk memastikan tiada ralat pemasangan perkakasan seperti bunyi beep atau kegagalan but",
+      "Mencabut semua kabel kuasa papan induk sebelum menghidupkan suis",
+      "Mengira bilangan skru lebihan untuk tujuan jualan semula"
+    ],
+    correct: 1,
+    difficulty: "Sederhana",
+    explanation: "Langkah 'Kuasa On Sistem' mengesahkan komputer boleh dihidupkan tanpa ralat pemasangan perkakasan seperti bunyi beep atau kegagalan proses but."
+  },
+  {
+    question: "Dalam Senarai Semak Perisian Aplikasi Sistem Komputer, aspek manakah yang menyemak keserasian OS, spesifikasi minimum (CPU, RAM, storan) dan keperluan sambungan Internet?",
+    options: ["Keperluan Sistem", "Kemudahan Penggunaan", "Kesesuaian Bajet", "Sokongan Teknikal"],
+    correct: 0,
+    difficulty: "Mudah",
+    explanation: "Aspek Keperluan Sistem memastikan perisian aplikasi serasi dengan sistem operasi (Windows/macOS/Linux), memenuhi spesifikasi minimum dan keperluan sambungan Internet."
+  },
+  {
+    question: "Mengapakah aspek 'Backup Pemacu' penting dalam Senarai Semak Pemacu Peranti (Device Driver)?",
+    options: [
+      "Untuk menggantikan fungsi memori RAM pada komputer",
+      "Supaya pemacu lama tersedia untuk digunakan semula jika kemas kini baharu bermasalah",
+      "Untuk menaik taraf kapasiti fizikal cakera keras SSD",
+      "Untuk membolehkan perisian beroperasi tanpa sistem operasi"
+    ],
+    correct: 1,
+    difficulty: "Sederhana",
+    explanation: "Sandaran pemacu lama perlu disediakan sebelum kemas kini supaya boleh dipulihkan semula sekiranya berlaku konflik atau masalah prestasi selepas pemasangan pemacu baharu."
+  },
+  {
+    question: "Apakah risiko utama jika pemacu peranti yang dipasang tidak serasi dengan sistem operasi atau dimuat turun daripada sumber tidak rasmi?",
+    options: [
+      "Kelajuan Internet akan sentiasa berganda",
+      "Perkakasan tidak berfungsi dengan baik, sistem boleh tergantung (crash) dan terdedah kepada ancaman keselamatan",
+      "Saiz skrin monitor akan membesar secara fizikal",
+      "Tiada sebarang kesan terhadap prestasi atau keselamatan sistem"
+    ],
+    correct: 1,
+    difficulty: "KBAT",
+    explanation: "Ketidakserasian pemacu boleh menyebabkan perkakasan gagal berfungsi atau sistem crash, manakala pemacu daripada sumber tidak sah boleh menimbulkan ancaman keselamatan."
+  },
+  {
+    question: "Apakah fungsi Laporan Pemasangan Sistem Komputer?",
+    options: [
+      "Menyimpan senarai lagu dan video peribadi pengguna",
+      "Merekodkan semua langkah, butiran, hasil pemasangan perkakasan dan perisian serta masalah dan cara penyelesaiannya",
+      "Menggantikan manual pengguna bagi papan kekunci luaran sahaja",
+      "Menutup akses pentadbir (administrator) buat selama-lamanya"
+    ],
+    correct: 1,
+    difficulty: "Mudah",
+    explanation: "Laporan pemasangan merekodkan langkah, butiran dan hasil proses pemasangan serta sebarang masalah yang ditemui bersama cara penyelesaiannya untuk rujukan masa depan."
+  },
+  {
+    question: "Antara berikut, manakah kepentingan Laporan Pemasangan Sistem Komputer kepada organisasi dan juruteknik lain?",
+    options: [
+      "Menjadi rujukan teknikal bagi penyelenggaraan, peningkatan sistem dan sokongan teknikal masa hadapan",
+      "Mengelakkan semua komputer daripada menggunakan bekalan elektrik",
+      "Membolehkan perisian komersial digunakan tanpa lesen sah",
+      "Menghapuskan keperluan menjalankan ujian diagnostik perkakasan"
+    ],
+    correct: 0,
+    difficulty: "Sederhana",
+    explanation: "Laporan pemasangan memastikan proses lengkap dan teratur, menjadi rujukan sokongan teknikal juruteknik lain/pengguna, serta mengurangkan risiko masalah masa hadapan."
+  },
+  {
+    question: "Manakah antara elemen berikut perlu disahkan pada bahagian akhir Laporan Pemasangan Sistem Komputer bagi memastikan kesahihan dokumen?",
+    options: [
+      "Gambar latar belakang desktop pengguna sahaja",
+      "Status ujian sistem serta ruangan pengesahan 'Disediakan oleh' dan 'Disahkan oleh'",
+      "Senarai permainan video kegemaran juruteknik",
+      "Kata laluan peribadi akaun e-mel pelanggan secara terbuka"
+    ],
+    correct: 1,
+    difficulty: "Sederhana",
+    explanation: "Contoh Laporan Pemasangan Sistem Komputer merekodkan spesifikasi perkakasan, OS, perisian, lesen, pemacu, rangkaian, keselamatan, sandaran, partisi, ujian diagnostik/suhu serta ruangan tandatangan 'Disediakan oleh' dan 'Disahkan oleh'."
+  }
+];
+
+// Pemetaan rasmi 5 KP IKR3013 (JTM SIKR03 / J619-003-3:2023)
+const ikr3013QuizSets = [
+  {
+    id: 'kp1',
+    code: 'KP 1/5',
+    title: 'Pengenalan Komponen Komputer',
+    questions: [0, 1, 2, 3, 5, 6, 7, 8, 9, 12, 16, 20, 22, 24, 25, 26, 27, 29, 30, 31, 32, 33, 35, 37, 38, 40, 43, 44, 45, 47, 65, 66, 67, 68, 69].map((i) => quizQuestions[i]),
+  },
+  {
+    id: 'kp2',
+    code: 'KP 2/5',
+    title: 'Pengenalan kepada Perkakasan Komputer',
+    questions: [4, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23, 28, 34, 36, 39, 41, 42, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59].map((i) => quizQuestions[i]),
+  },
+  {
+    id: 'kp3',
+    code: 'KP 3/5',
+    title: 'Pengenalan kepada Sistem Komputer',
+    questions: [60, 61, 62, 63, 64].map((i) => quizQuestions[i]),
+  },
+  {
+    id: 'kp4',
+    code: 'KP 4/5',
+    title: 'Pengenalan kepada Aplikasi Komputer',
+    questions: ikr3013Kp4Questions,
+  },
+  {
+    id: 'kp5',
+    code: 'KP 5/5',
+    title: 'Pengenalan kepada Rekod Pemasangan Perkakasan dan Sistem Komputer',
+    questions: ikr3013Kp5Questions,
+  },
+];
+
 // ==========================================
 // KOMPONEN UTAMA
 // ==========================================
-export default function ModuleIKR3013({ onBackToPortal }) {
+export default function ModuleIKR3013({ onBackToPortal, initialTarget = null, onOpenMastery }) {
   // State Pembelajaran
-  const [view, setView] = useState('menu');
-  const [activeTopic, setActiveTopic] = useState(null);
+  const matchedInitialTopic = initialTarget?.view ? topics.find((t) => t.id === initialTarget.view) : null;
+  const [view, setView] = useState(() => (initialTarget?.view === 'quiz' ? 'quiz' : matchedInitialTopic ? 'topic' : 'menu'));
+  const [activeTopic, setActiveTopic] = useState(() => matchedInitialTopic || null);
   const [activeTab, setActiveTab] = useState('basic');
   const [quizScore, setQuizScore] = useState(0);
   const [quizCompleted, setQuizCompleted] = useState(false);
@@ -641,14 +908,24 @@ export default function ModuleIKR3013({ onBackToPortal }) {
   }, [unlockedTopicIndex]);
 
   // --- Fungsi Modul E-Pembelajaran ---
-  const handleTopicClick = (topic, index) => {
+  const handleTopicClick = (topic) => {
     setActiveTopic(topic);
     setView('topic');
     setActiveTab('basic');
-    // Buka kunci topik seterusnya jika topik ini baru pertama kali dibaca
-    if (index === unlockedTopicIndex) {
-      setUnlockedTopicIndex(prev => prev + 1);
-    }
+  };
+
+  const getIkr3013GateConfig = (topicId) => {
+    const map = {
+      cpu: { kpId: 'kp1', kpCode: 'KP 1/5', questions: [0, 2, 8, 17, 19, 46].map((i) => quizQuestions[i]) },
+      motherboard: { kpId: 'kp2', kpCode: 'KP 2/5', questions: [4, 5, 9, 11, 15, 18].map((i) => quizQuestions[i]) },
+      ram: { kpId: 'kp1', kpCode: 'KP 1/5', questions: [3, 6, 12, 13, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29].map((i) => quizQuestions[i]) },
+      storage: { kpId: 'kp1', kpCode: 'KP 1/5', questions: [1, 7, 16, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39].map((i) => quizQuestions[i]) },
+      psu: { kpId: 'kp2', kpCode: 'KP 2/5', questions: [40, 41, 42, 43, 44, 45, 46, 47, 48, 49].map((i) => quizQuestions[i]) },
+      cooling: { kpId: 'kp2', kpCode: 'KP 2/5', questions: [10, 14, 19, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59].map((i) => quizQuestions[i]) },
+      os: { kpId: 'kp3', kpCode: 'KP 3/5', questions: [...ikr3013QuizSets[2].questions, ...ikr3013QuizSets[3].questions] },
+      io: { kpId: 'kp5', kpCode: 'KP 5/5', questions: [...[65, 66, 67, 68, 69].map((i) => quizQuestions[i]), ...ikr3013QuizSets[4].questions] },
+    };
+    return map[topicId] || { kpId: 'kp1', kpCode: 'KP 1/5', questions: quizQuestions.slice(0, 10) };
   };
 
   const handleQuizSubmit = (qIndex, optionIndex) => {
@@ -701,7 +978,7 @@ export default function ModuleIKR3013({ onBackToPortal }) {
 
       // KATEGORI 1: GAMING
       if (usage === 'gaming') {
-        recommendation.title = type === 'laptop' ? 'Laptop Gaming (Disusun: Murah ➝ Mahal)' : 'PC Gaming (Disusun: Murah ➝ Mahal)';
+        recommendation.title = type === 'laptop' ? 'Laptop Gaming (Disusun: Murah ke Mahal)' : 'PC Gaming (Disusun: Murah ke Mahal)';
         
         if (budget === 'low') { // < RM 2,500
           recommendation.aiAnalysis = type === 'laptop' 
@@ -795,7 +1072,7 @@ export default function ModuleIKR3013({ onBackToPortal }) {
       
       // KATEGORI 2: STUDENT / OFFICE
       else if (usage === 'student' || usage === 'office') {
-        recommendation.title = type === 'laptop' ? 'Produktiviti & Pelajar (Disusun: Murah ➝ Mahal)' : 'PC Pejabat (Disusun: Murah ➝ Mahal)';
+        recommendation.title = type === 'laptop' ? 'Produktiviti & Pelajar (Disusun: Murah ke Mahal)' : 'PC Pejabat (Disusun: Murah ke Mahal)';
         
         if (budget === 'low') { // < RM 2,500
           recommendation.aiAnalysis = "Analisis Bajet: Disusun dari model asas (Infinix/Chuwi) hingga ke model jenama utama yang lebih tahan lasak (Dell/HP/Lenovo).";
@@ -885,7 +1162,7 @@ export default function ModuleIKR3013({ onBackToPortal }) {
 
       // KATEGORI 3: CREATIVE
       else if (usage === 'creative') {
-        recommendation.title = 'Workstation Pereka Kreatif (Disusun: Murah ➝ Mahal)';
+        recommendation.title = 'Workstation Pereka Kreatif (Disusun: Murah ke Mahal)';
         
         if (budget === 'low') {
            recommendation.aiAnalysis = "Analisis Bajet: Disusun dari laptop terpakai/refurbished (nilai terbaik) hingga ke laptop baru dengan skrin IPS asas.";
@@ -1057,18 +1334,20 @@ export default function ModuleIKR3013({ onBackToPortal }) {
       try { localStorage.removeItem('ikr3013_progress'); } catch { /* storan tidak tersedia */ }
     };
     const quizLocked = unlockedTopicIndex < topics.length;
+    const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3013');
     return (
       <>
         <ModuleMenu title="Modul IKR3013: Computer Hardware & Software" icon={Cpu} secondaryIcon={CircuitBoard} onBack={onBackToPortal}
           progressTitle="Kemajuan Penguasaan Anda"
-          download={{ href: 'https://drive.google.com/drive/folders/1R0fi3x5-TLLOHDClZDU-Mnh89UKeZfeS?usp=sharing', label: 'Muat Turun Nota PDF' }}
+          masterySummary={masterySummary} onOpenMastery={onOpenMastery}
+          download={{ href: getJtmPdf('IKR3013').downloadUrl, label: 'Muat Turun Nota PDF Penuh' }}
           topics={topics} read={topics.map((_, index) => index < unlockedTopicIndex)} onTopic={handleTopicClick} onReset={resetReading}>
           <ModuleAction icon={ShoppingCart} title="Panduan Pemilihan" description="Tips memilih komponen yang serasi."
             accent="violet" onClick={() => setView('selection')} />
           <ModuleAction icon={AlertTriangle} title="Prosedur Pemeriksaan" description="Keselamatan dan penyelenggaraan."
             accent="amber" onClick={() => setView('inspection')} />
           <ModuleAction icon={CheckCircle} title="Kuiz Penilaian"
-            description={quizLocked ? 'Selesaikan semua topik untuk membuka kuiz.' : quizCompleted ? 'Ulang kaji penilaian anda.' : 'Uji kefahaman anda.'}
+            description={quizLocked ? 'Selesaikan semua topik untuk membuka kuiz.' : quizCompleted ? 'Ulang kaji penilaian anda (90 soalan · 5 KP).' : 'Uji kefahaman anda (90 soalan · 5 KP).'}
             accent="green" locked={quizLocked} onClick={() => setView('quiz')} />
           <ModuleAction icon={Box} title="Model AR 3D" description="Lihat model interaktif secara nyata."
             accent="blue" onClick={() => setView('ar')} />
@@ -1378,7 +1657,7 @@ export default function ModuleIKR3013({ onBackToPortal }) {
                       <Check className="text-green-500 bg-green-100 p-1 rounded-full" size={24}/> 10 Model Disyorkan
                     </h3>
                     <span className="text-xs font-bold bg-slate-100 border border-slate-200 text-slate-600 px-3 py-1.5 rounded-full flex items-center w-fit shadow-sm">
-                      <ArrowUpRight size={14} className="mr-1.5 text-blue-500"/> Disusun: Harga Rendah ➝ Tinggi
+                      <ArrowUpRight size={14} className="mr-1.5 text-blue-500"/> Disusun: Harga Rendah ke Tinggi
                     </span>
                   </div>
                   
@@ -3342,100 +3621,70 @@ export default function ModuleIKR3013({ onBackToPortal }) {
             </div>
           )}
         </div>
+        {(() => {
+          const curIdx = topics.findIndex((t) => t.id === activeTopic.id);
+          const gate = getIkr3013GateConfig(activeTopic.id);
+          const isCompleted = curIdx < unlockedTopicIndex;
+          const isLast = curIdx === topics.length - 1;
+          return (
+            <div className="px-6 md:px-8 pb-6">
+              <TopicMasteryGate
+                moduleCode="IKR3013"
+                topicTitle={activeTopic.title}
+                kpId={gate.kpId}
+                kpCode={gate.kpCode}
+                noteSectionId={activeTopic.id}
+                rawQuestions={gate.questions}
+                isCompleted={isCompleted}
+                isLast={isLast}
+                onUnlock={() => setUnlockedTopicIndex((prev) => Math.max(prev, curIdx + 1))}
+                onContinue={() => {
+                  const next = topics[curIdx + 1];
+                  if (next) {
+                    setActiveTopic(next);
+                    setActiveTab('basic');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                onOpenFullQuiz={() => {
+                  setView('quiz');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            </div>
+          );
+        })()}
         <BackButton />
       </div>
     </div>
   );
 
-  const renderQuiz = () => (
-    <div className="animate-fade-in">
-      {!quizCompleted ? (
-        <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 border-b border-gray-100 pb-6 gap-4">
-            <div>
-              <button onClick={() => { setView('menu'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="mb-4 inline-flex items-center gap-2 text-gray-600 bg-gray-100 hover:bg-blue-100 hover:text-blue-700 px-4 py-2 rounded-xl transition-all text-sm font-bold border border-gray-200">
-                <Home size={18} /> Menu Utama
-              </button>
-              <h2 className="text-3xl font-bold flex items-center gap-3">
-                <CheckCircle className="text-green-500" size={32}/> Kuiz Penilaian
-              </h2>
-            </div>
-            <span className="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full font-bold text-sm h-fit">
-              {Object.keys(quizAnswers).length} / {quizQuestions.length} Menjawab
-            </span>
-          </div>
-          
-          <div className="space-y-8">
-            {quizQuestions.map((q, qIndex) => (
-              <div key={qIndex} className="bg-gray-50 p-6 rounded-xl border border-gray-200">
-                <p className="font-bold text-lg mb-4 text-gray-800">{qIndex + 1}. {q.question}</p>
-                <div className="space-y-3">
-                  {q.options.map((opt, oIndex) => (
-                    <label key={oIndex} className={`flex items-center p-4 rounded-lg cursor-pointer border-2 transition-all ${quizAnswers[qIndex] === oIndex ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-white hover:border-blue-300'}`}>
-                      <input 
-                        type="radio" 
-                        name={`q-${qIndex}`} 
-                        value={oIndex}
-                        checked={quizAnswers[qIndex] === oIndex}
-                        onChange={() => handleQuizSubmit(qIndex, oIndex)}
-                        className="w-5 h-5 text-blue-600 focus:ring-blue-500 border-gray-300"
-                      />
-                      <span className="ml-3 text-gray-700 font-medium">{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-10 text-center">
-            <button 
-              onClick={calculateScore}
-              disabled={Object.keys(quizAnswers).length < quizQuestions.length}
-              className={`px-10 py-4 rounded-xl font-bold text-lg transition-all shadow-lg ${Object.keys(quizAnswers).length < quizQuestions.length ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 text-white hover:-translate-y-1'}`}
-            >
-              Hantar Jawapan
-            </button>
-            {Object.keys(quizAnswers).length < quizQuestions.length && (
-              <p className="text-red-500 text-sm mt-3 font-medium">Sila jawab semua soalan sebelum menghantar.</p>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl shadow-xl p-10 text-center border border-gray-100">
-          <div className="w-32 h-32 mx-auto rounded-full bg-green-100 flex items-center justify-center mb-6">
-            <Award className="text-green-500" size={64} />
-          </div>
-          <h2 className="text-4xl font-bold mb-4 text-gray-800">Keputusan Kuiz</h2>
-          <div className="text-6xl font-black text-blue-600 mb-6">
-            {quizScore} <span className="text-2xl text-gray-400">/ {quizQuestions.length}</span>
-          </div>
-          
-          <div className="max-w-lg mx-auto bg-gray-50 p-6 rounded-xl mb-8 border border-gray-200">
-            <p className="text-lg text-gray-700 font-medium">
-              {quizScore === quizQuestions.length ? 'Luar biasa! Anda menguasai topik ini dengan sempurna.' : 
-               quizScore >= quizQuestions.length * 0.7 ? 'Tahniah! Pencapaian yang sangat membanggakan.' :
-               quizScore >= quizQuestions.length * 0.5 ? 'Bagus, tetapi masih ada ruang untuk penambahbaikan.' :
-               'Sila ulang kaji semula nota-nota yang disediakan.'}
-            </p>
-          </div>
-
-          <button 
-            onClick={() => {
-              setQuizAnswers({});
-              setQuizCompleted(false);
-              setQuizScore(0);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="px-8 py-3 bg-blue-100 text-blue-700 font-bold rounded-xl hover:bg-blue-200 transition-colors inline-flex items-center gap-2"
-          >
-            <RotateCcw size={20}/> Cuba Lagi
-          </button>
-        </div>
-      )}
-      <BackButton />
-    </div>
-  );
+  const renderQuiz = () => {
+    const quizLocked = unlockedTopicIndex < topics.length;
+    return (
+      <div className="animate-fade-in">
+        <SmartQuizEngine
+          moduleCode="IKR3013"
+          sets={ikr3013QuizSets}
+          kpLocked={quizLocked}
+          initialMode={initialTarget?.quizMode || (quizLocked ? 'learn' : 'kp')}
+          initialKpId={initialTarget?.kpId || null}
+          onOpenNote={(secId) => {
+            const found = topics.find((t) => t.id === secId);
+            if (found) {
+              setActiveTopic(found);
+              setView('topic');
+            } else {
+              setView('menu');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenMastery={onOpenMastery}
+        />
+        <BackButton />
+      </div>
+    );
+  };
 
   const renderInspection = () => (
     <div className="animate-fade-in w-full">

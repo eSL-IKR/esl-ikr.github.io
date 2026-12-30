@@ -1,6 +1,10 @@
 import ModuleMenu, { ModuleActivities } from './ModuleMenu';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ikr3093QuizSets } from './IKR3093QuizData.js';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEnhancerBar';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
+import { isAdminActive } from './mastery/adminMode.js';
 import HeadingIcon from './headingIcons';
 import {
   ArrowDown,
@@ -33,7 +37,7 @@ import {
   Settings,
   Shield,
   Snowflake,
-  Sparkles,
+  Lightbulb,
   TestTube,
   Wrench,
   XCircle,
@@ -122,8 +126,13 @@ function PageHeader({ title, subtitle, icon: Icon, onBack, accent = 'blue' }) {
 
 function InfoCard({ title, children, icon: Icon = CircleDot }) {
   return (
-    <article className="srv-card srv-reveal bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm">
-      <h3 className="font-black text-slate-900 text-lg flex items-center gap-2 mb-3"><Icon size={20} className="srv-card-icon text-cyan-600" /> {title}</h3>
+    <article className="srv-card srv-reveal bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md">
+      <h3 className="font-black text-slate-900 text-lg flex items-center gap-3 mb-3.5">
+        <span className="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-600 flex items-center justify-center shrink-0">
+          <Icon size={20} className="srv-card-icon" aria-hidden="true" />
+        </span>
+        <span>{title}</span>
+      </h3>
       <div className="text-sm md:text-base text-slate-600 leading-relaxed">{children}</div>
     </article>
   );
@@ -132,7 +141,7 @@ function InfoCard({ title, children, icon: Icon = CircleDot }) {
 function NotaPenting({ children }) {
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex gap-3">
-      <Sparkles size={22} className="text-amber-600 shrink-0 mt-0.5" />
+      <Lightbulb size={22} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
       <div><p className="text-xs font-black uppercase tracking-wide text-amber-700 mb-1">Nota Penting</p><div className="text-sm text-amber-900 leading-relaxed">{children}</div></div>
     </div>
   );
@@ -787,8 +796,7 @@ function Quiz() {
 }
 
 /* ---------------- KOMPONEN UTAMA ---------------- */
-export default function IKR3093({ onBackToPortal }) {
-  const [view, setView] = useState('menu');
+export default function IKR3093({ onBackToPortal, initialTarget = null, onOpenMastery }) {
   const [readState, setReadState] = useState(() => {
     const fallback = [false, false, false, false, false, false, false, false];
     try {
@@ -799,6 +807,17 @@ export default function IKR3093({ onBackToPortal }) {
     }
     return fallback;
   });
+  const quizUnlocked = readState[sections.length - 1] === true;
+  const [view, setView] = useState(() => {
+    const req = initialTarget?.view;
+    if (!req) return 'menu';
+    if (req === 'quiz') return (initialTarget?.quizMode === 'learn' || initialTarget?.quizMode === 'diagnostic' || quizUnlocked) ? 'quiz' : 'menu';
+    if (sections.some((s) => s.id === req)) return req;
+    return 'menu';
+  });
+  const noteContainerRef = useRef(null);
+  useCliCopyEnhancer(noteContainerRef, view);
+  const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3093');
 
   const completedCount = readState.filter(Boolean).length;
   const progressPercent = Math.round((completedCount / sections.length) * 100);
@@ -814,27 +833,30 @@ export default function IKR3093({ onBackToPortal }) {
   const openSection = (id) => {
     const requested = sections.findIndex((section) => section.id === id);
     if (id === 'quiz') {
-      if (!readState[7]) return;
+      if (!isAdminActive() && !readState[7]) return;
       setView(id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (requested > 0 && !readState[requested - 1]) return;
+    if (!isAdminActive() && requested > 0 && !readState[requested - 1]) return;
     if (requested >= 0) {
       setView(id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const markReadingComplete = (id) => {
+  const markReadingComplete = (id, { advance = false } = {}) => {
     const requested = sections.findIndex((section) => section.id === id);
     if (requested < 0) return;
     const nextReadState = [...readState];
     nextReadState[requested] = true;
     setReadState(nextReadState);
     try { localStorage.setItem('ikr3093-read-state', JSON.stringify(nextReadState)); } catch { /* storan tidak tersedia */ }
-    const nextInLine = sections[requested + 1];
-    if (nextInLine) setView(nextInLine.id);
+    if (advance) {
+      const nextInLine = sections[requested + 1];
+      if (nextInLine) setView(nextInLine.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (view !== 'menu') {
@@ -847,7 +869,18 @@ export default function IKR3093({ onBackToPortal }) {
       os: <OsNotes />,
       install: <InstallNotes />,
       ostesting: <OsTestingNotes />,
-      quiz: <Quiz />,
+      quiz: (
+        <SmartQuizEngine
+          moduleCode="IKR3093"
+          sets={ikr3093QuizSets}
+          passScore={18}
+          kpLocked={!quizUnlocked}
+          initialMode={initialTarget?.quizMode || 'kp'}
+          initialKpId={initialTarget?.kpId || null}
+          onOpenNote={(secId) => { setView(secId); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onOpenMastery={onOpenMastery}
+        />
+      ),
     }[view];
 
     const showCompleteButton = sections.some((section) => section.id === view);
@@ -874,13 +907,29 @@ export default function IKR3093({ onBackToPortal }) {
           </div>
         </div>
         <PageHeader title={headerMeta.title} subtitle={headerMeta.subtitle || headerMeta.desc} icon={headerMeta.icon} onBack={backToMenu} accent={headerMeta.accent || 'blue'} />
-        {content}
         {showCompleteButton && (
-          <div className="max-w-6xl mx-auto px-4 py-6">
-            <button onClick={() => markReadingComplete(view)} className="w-full md:w-auto bg-emerald-600 text-white px-6 py-3 rounded-xl font-black hover:bg-emerald-700 transition-colors">
-              <span className="inline-flex items-center gap-2"><CheckCircle size={17} /> Selesai Baca</span>
-            </button>
-          </div>
+          <NoteToolbar
+            moduleCode="IKR3093"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onOpenMastery={onOpenMastery}
+          />
+        )}
+        <div ref={noteContainerRef}>{content}</div>
+        {showCompleteButton && (
+          <NoteBottomNav
+            moduleCode="IKR3093"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            quizUnlocked={quizUnlocked}
+            onMarkComplete={markReadingComplete}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onBackToMenu={backToMenu}
+            onOpenQuiz={() => { setView('quiz'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          />
         )}
         <footer className="max-w-6xl mx-auto px-4 py-8 text-center text-xs text-slate-500">IKR3093 Server Essentials - eSL-IKR, ADTEC JTM Kampus Sandakan</footer>
       </div>
@@ -892,6 +941,7 @@ export default function IKR3093({ onBackToPortal }) {
       <ServerAnimStyles />
       <ModuleMenu title="Modul IKR3093: Server Essentials" icon={sections[0].icon} secondaryIcon={sections[1].icon}
         onBack={onBackToPortal} topics={sections} read={readState} onTopic={section => openSection(section.id)} onReset={resetProgress}
+        masterySummary={masterySummary} onOpenMastery={onOpenMastery}
         description={<>Senibina pelayan, mesin maya &amp; hypervisor, pemasangan perkakasan, sistem penyejukan, pengujian &amp; RAID, perisian OS server, prosedur instalasi dan pengujian OS - dipecahkan kepada 8 bahagian, lengkap dengan kuiz 180 soalan.</>}>
         <ModuleActivities activities={featureCards} quizLocked={!readState[sections.length - 1]} onOpen={openSection} />
       </ModuleMenu>

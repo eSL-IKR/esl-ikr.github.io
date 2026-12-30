@@ -15,6 +15,6 @@ const config = {
   quiz: QUIZ_IKR3163,
 };
 
-export default function IKR3163({ onBackToPortal }) {
-  return <ModulSem3 config={config} onBackToPortal={onBackToPortal} />;
+export default function IKR3163({ onBackToPortal, initialTarget, onOpenMastery }) {
+  return <ModulSem3 config={config} onBackToPortal={onBackToPortal} initialTarget={initialTarget} onOpenMastery={onOpenMastery} />;
 }

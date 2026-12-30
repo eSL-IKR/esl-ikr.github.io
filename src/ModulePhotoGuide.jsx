@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowUpRight, BookOpen, Camera, ChevronLeft, ChevronRight, ImageOff, Info, CircuitBoard, Cable } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpRight, Camera, ChevronLeft, ChevronRight, ImageOff, Info, CircuitBoard, Cable } from 'lucide-react';
 import { photoSources, photoModules, hardwareExtras } from './module-photo-data.js';
 import './module-photo-guide.css';
 
@@ -26,18 +26,23 @@ const makePhoto = (key, label, note) => {
     const slug = encodeURIComponent(entry.filename.replace(/ /g, '_'));
     return {
       key, label, note,
-      src: `https://commons.wikimedia.org/wiki/Special:FilePath/${slug}?width=960`,
+      src: `${import.meta.env.BASE_URL}topic-photos/${key}.jpg`,
+      fallbackSrc: `https://commons.wikimedia.org/wiki/Special:FilePath/${slug}?width=960`,
       page: `https://commons.wikimedia.org/wiki/File:${slug}`,
-      depicted: entry.subject, offline: false,
+      depicted: entry.subject, offline: true,
     };
   }
   const file = localPhoto(key);
   return { key, label, note, src:file, page:file, depicted:localSources[key] || label, offline:true };
 };
 function Photo({ entry, thumbnail=false }) {
-  const [failed, setFailed] = useState(false);
-  return failed || !entry.src ? <span className={'ikr-photo-unavailable' + (thumbnail ? ' is-small':'')}><ImageOff aria-hidden="true" size={thumbnail?16:36} /><span>{thumbnail?'Foto luar talian':'Gambar tidak dapat dimuat. Semak Internet atau buka sumber.'}</span></span>
-    : <img src={entry.src} alt={thumbnail ? '' : `${entry.depicted} — foto rujukan untuk ${entry.label}`} loading={thumbnail?'lazy':'eager'} onError={()=>setFailed(true)} />;
+  const [stage, setStage] = useState('local'); // local | remote | failed
+  const activeSrc = stage === 'local' ? entry.src : entry.fallbackSrc;
+  const handleError = () => {
+    setStage((s) => (s === 'local' && entry.fallbackSrc ? 'remote' : 'failed'));
+  };
+  return stage === 'failed' || !activeSrc ? <span className={'ikr-photo-unavailable' + (thumbnail ? ' is-small':'')}><ImageOff aria-hidden="true" size={thumbnail?16:36} /><span>{thumbnail?'Foto luar talian':'Gambar tidak dapat dimuat. Semak Internet atau buka sumber.'}</span></span>
+    : <img src={activeSrc} alt={thumbnail ? '' : `${entry.depicted}: foto rujukan untuk ${entry.label}`} loading={thumbnail?'lazy':'eager'} referrerPolicy={stage === 'remote' ? 'no-referrer' : undefined} onError={handleError} />;
 }
 export default function ModulePhotoGuide({ subject, topics = [] }) {
   const [selected, setSelected] = useState(0);

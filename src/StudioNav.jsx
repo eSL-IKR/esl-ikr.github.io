@@ -1,19 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
-import { Home, BookOpen, Box, Search, X, CircleHelp } from 'lucide-react';
+import { Home, BookOpen, Box, Search, X, CircleHelp, TrendingUp } from 'lucide-react';
 import ManualLogo from './ManualLogo';
 import ProgressBackup from './ProgressBackup';
 import { MODULE_NAMES, rankSearch } from './ux-patch/student-search';
+import { openAdminModal } from './mastery/adminMode.js';
 
 /** Single persistent responsive header with original search and progress backup. */
-export default function StudioNav({ modules, onModule, onLab, onHome, onSemester, onGuide, onChooseLab, activeNav }) {
+export default function StudioNav({ modules, onModule, onLab, onHome, onSemester, onGuide, onChooseLab, onMastery, activeNav }) {
   const dialog = useRef(null);
   const input = useRef(null);
+  const holdTimer = useRef(0);
+  const holdTriggered = useRef(false);
   const [open, setOpen] = useState(false);
+
+  const startLogoHold = () => {
+    window.clearTimeout(holdTimer.current);
+    holdTriggered.current = false;
+    holdTimer.current = window.setTimeout(() => {
+      holdTriggered.current = true;
+      navigator.vibrate?.(40);
+      openAdminModal();
+    }, 3000);
+  };
+  const cancelLogoHold = () => {
+    window.clearTimeout(holdTimer.current);
+  };
+  const interceptLogoClick = (e) => {
+    if (holdTriggered.current) {
+      holdTriggered.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
 
   const actions = [
     { id: 'home', title: 'Halaman utama', run: onHome },
+    { id: 'mastery', title: 'Smart Mastery System', description: 'Analisis penguasaan topik, kesilapan saya, sejarah dan laporan prestasi', run: onMastery || onHome },
     { id: 'semester', title: 'Pilih semester', run: onSemester },
     { id: 'panduan', title: 'Panduan pengguna dan FAQ', run: onGuide },
     { id: 'cabling', title: 'Structured Cabling 3D', description: 'RJ45 crimping patch panel kabel rangkaian', run: () => { window.location.href = `${import.meta.env.BASE_URL}structured-cabling/index.html`; } },
@@ -52,13 +77,26 @@ export default function StudioNav({ modules, onModule, onLab, onHome, onSemester
     { label:'Makmal', Icon:Box, run:onChooseLab },
     { label:'Carian', Icon:Search, run:showSearch },
   ];
-  const desktopLinks = [...links.slice(0, 3), {label:'Panduan', Icon:CircleHelp, run:onGuide}];
+  const desktopLinks = [
+    ...links.slice(0, 3),
+    ...(onMastery ? [{ label: 'Mastery', Icon: TrendingUp, run: onMastery }] : []),
+    { label: 'Panduan', Icon: CircleHelp, run: onGuide },
+  ];
 
   return <>
     <nav className="studio-nav eslr-nav" aria-label="Navigasi utama eSL-IKR">
-      <div className="studio-brand"><ManualLogo onHome={onHome} /></div>
+      <div
+        className="studio-brand"
+        onPointerDown={startLogoHold}
+        onPointerUp={cancelLogoHold}
+        onPointerLeave={cancelLogoHold}
+        onPointerCancel={cancelLogoHold}
+        onClickCapture={interceptLogoClick}
+      >
+        <ManualLogo onHome={onHome} />
+      </div>
       <div className="eslr-navlinks">
-        {desktopLinks.map(({label,Icon,run}) => <button key={label} type="button" onClick={run} aria-current={current(label)}><Icon size={17} aria-hidden="true"/><span>{label === 'Makmal' ? 'Makmal 3D' : label}</span></button>)}
+        {desktopLinks.map(({label,Icon,run}) => <button key={label} type="button" onClick={run} aria-current={current(label)}><Icon size={17} aria-hidden="true"/><span>{label === 'Makmal' ? 'Makmal 3D' : label === 'Mastery' ? 'Smart Mastery' : label}</span></button>)}
       </div>
       <button type="button" className="studio-topsearch" id="esl-search-trigger" onClick={showSearch} aria-haspopup="dialog" aria-expanded={open}
         aria-label="Cari modul, contoh firewall, VLAN atau IKR3153" title="Cari modul (Ctrl + K)">
@@ -90,7 +128,7 @@ export default function StudioNav({ modules, onModule, onLab, onHome, onSemester
       <p className="esls-search-count" role="status" aria-live="polite">{results.length} hasil</p>
       <ul id="studio-results" role="listbox" aria-label="Hasil carian">
         {results.map((a,i) => <li key={a.id} id={`result-${a.id}`} role="option" aria-selected={i === selected}
-          onMouseMove={() => setSelected(i)}><button type="button" tabIndex={-1} onClick={() => launch(a)}><strong>{a.title}</strong>{a.description && <span>{a.description.replace(a.id.toLowerCase(), '').trim()}</span>}</button></li>)}
+          onMouseMove={() => setSelected(i)}><button type="button" tabIndex={-1} onClick={() => launch(a)}><strong>{a.title}</strong>{a.description && <span>{a.description.replace(new RegExp(`^${a.id}\\s*`, 'i'), '').replace(/\s+(kuiz|perunding ai|simulasi rak 3d|fiberpintar ai otdr|kalkulator ip kuiz 150 soalan|kuiz \d+ soalan)$/i, '').trim()}</span>}</button></li>)}
       </ul>
       {!results.length && <p className="studio-empty" role="status">Tiada padanan. Cuba kata kunci pendek seperti kabel, komputer, IP atau Windows.</p>}
       <p className="studio-hint">↑ ↓ Pilih · Enter Buka · Esc Tutup</p>

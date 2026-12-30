@@ -1,7 +1,7 @@
 import SemesterRacks from './SemesterRacks';
 import { LandingSupport } from './ux-patch/LandingSupport';
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { Box, Cpu, CircuitBoard, Network, Cable, ArrowLeft, Calculator, ChevronRight, Search, X, Loader2, Code2, Server, Database, GraduationCap, Waves, ClipboardCheck, Router, Terminal, Radar, Flame, Compass, ShieldCheck, Bot, Wrench} from 'lucide-react';
+import { AlertCircle, BookOpen, Box, Cpu, CircuitBoard, Network, Cable, ArrowLeft, Calculator, ChevronDown, ChevronRight, ChevronUp, Search, X, Loader2, Code2, Server, Database, GraduationCap, Waves, ClipboardCheck, Router, Terminal, Radar, Flame, Compass, ShieldCheck, Bot, Wrench, TrendingUp } from 'lucide-react';
 
 import PortalHero, { LabBand } from './PortalHero';
 import ThemeToggle from './ThemeToggle';
@@ -13,6 +13,10 @@ import './ux-patch/responsive-ux.css'; // ESL-IKR RESPONSIVE UX V1
 import { ResumeLearning, LearningHub, Breadcrumb, StudentFooter, DeferredFeatures, readLastModule, storeLastModule } from './ux-patch/StudentExperience';
 import { rankSearch, MODULE_NAMES } from './ux-patch/student-search';
 import './ux-patch/student-experience.css'; // ESL-IKR STUDENT EXPERIENCE V1
+import { computeModuleMastery, computeOverallMastery, getRecommendations, loadMasteryStore } from './mastery/masteryEngine';
+import { ADMIN_CHANGE_EVENT } from './mastery/adminMode';
+import SemesterMasteryChart from './mastery/SemesterMasteryChart';
+import './mastery/smart-mastery.css';
 // ESL-IKR LEARNING HUB V1
 
 // Import modul menggunakan lazy loading untuk penjimatan data internet
@@ -34,6 +38,7 @@ const ModuleIKR3153 = lazy(() => import('./IKR3153'));
 const ModuleIKR3163 = lazy(() => import('./IKR3163'));
 const ModulePCLab = lazy(() => import('./PCLab3D'));
 const InkOrbitFeatures = lazy(() => import('./components/ui/ink-orbit-features'));
+const SmartMasteryDashboard = lazy(() => import('./mastery/SmartMasteryDashboard'));
 
 // Komponen Skrin Loading (Responsif)
 const LoadingScreen = () => (
@@ -83,10 +88,36 @@ function readProgress(code) {
   return null;
 }
 
-function CardMeta({ code, progress }) {
+const TONE_CLASS = {
+  emerald: 'sms-badge-emerald',
+  cyan: 'sms-badge-cyan',
+  amber: 'sms-badge-amber',
+  rose: 'sms-badge-rose',
+  neutral: 'sms-badge-neutral',
+};
+
+const BAR_COLOR = {
+  emerald: '#22c55e',
+  cyan: '#38bdf8',
+  amber: '#f59e0b',
+  rose: '#ef4444',
+  neutral: '#64748b',
+};
+
+function pctTone(pct) {
+  if (pct === null || pct === undefined) return 'neutral';
+  if (pct >= 80) return 'emerald';
+  if (pct >= 60) return 'cyan';
+  if (pct >= 40) return 'amber';
+  return 'rose';
+}
+
+function CardMeta({ code, progress, mastery }) {
   const features = FEATURES[code] || [];
-  const p = progress[code];
-  const pct = p ? Math.round((p.done / p.total) * 100) : 0;
+  const p = progress[code] || mastery?.reading;
+  const pct = p && p.total > 0 ? Math.round((p.done / p.total) * 100) : 0;
+  const overallPct = mastery?.overallPct;
+  const tone = pctTone(overallPct);
   return (
     <div className="relative z-10 mb-5 md:mb-6">
       <ul className="flex flex-wrap gap-2 mb-4" aria-label="Ciri modul">
@@ -98,12 +129,18 @@ function CardMeta({ code, progress }) {
             </li>
           );
         })}
+        <li className={`sms-badge sms-tabular ${TONE_CLASS[tone]}`}>
+          <TrendingUp size={13} aria-hidden="true" />
+          <span>{overallPct !== null && overallPct !== undefined ? `Penguasaan ${overallPct}%` : 'Belum Dinilai'}</span>
+        </li>
       </ul>
       {p && (
-        <div>
-          <div className="flex items-center justify-between text-[11px] font-bold text-slate-600 mb-1.5">
-            <span>{p.done === p.total ? 'Selesai dibaca' : p.done === 0 ? 'Belum dibaca' : 'Bacaan'}</span>
-            <span>{p.done}/{p.total} bahagian</span>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600 sms-tabular">
+            <span>{p.done === p.total ? 'Selesai dibaca' : p.done === 0 ? 'Belum dibaca' : 'Bacaan'}: {p.done}/{p.total} bahagian</span>
+            {mastery && (
+              <span>Dikuasai: {mastery.masteredCount}/{mastery.topics.length} KP</span>
+            )}
           </div>
           <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Kemajuan bacaan">
             <div className={`h-full rounded-full transition-all ${p.done === p.total ? 'bg-emerald-500' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} />
@@ -113,6 +150,249 @@ function CardMeta({ code, progress }) {
     </div>
   );
 }
+
+const MODULE_CARDS = [
+  {
+    code: 'IKR3013',
+    codeLabel: 'Modul IKR 3013',
+    title: 'Computer Hardware & Software',
+    description: 'Pelajari anatomi dalaman komputer, evolusi komponen fizikal, sistem operasi, dan gunakan Perunding AI untuk mereka spesifikasi PC.',
+    Icon: Cpu,
+    cornerBg: 'from-blue-100',
+    iconBg: 'from-blue-500 to-indigo-600 shadow-blue-500/30 group-hover:shadow-blue-500/50',
+    badgeCls: 'bg-blue-50/80 border border-blue-100 text-blue-700',
+    titleHover: 'text-slate-800 group-hover:text-blue-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(37,99,235,0.12)] hover:border-blue-200',
+    arrowHover: 'group-hover:bg-blue-600',
+    ctaHover: 'group-hover:text-blue-600',
+    descSize: 'text-xs md:text-sm',
+  },
+  {
+    code: 'IKR3023',
+    codeLabel: 'Modul IKR 3023',
+    title: 'Network Structured Cabling',
+    description: 'Kuasai topologi rangkaian, standard pengkabelan, jenis media kabel, fungsi Patch Panel, dan simulasi Rak Server 3D maya.',
+    Icon: Network,
+    cornerBg: 'from-emerald-100',
+    iconBg: 'from-emerald-500 to-teal-600 shadow-emerald-500/30 group-hover:shadow-emerald-500/50',
+    badgeCls: 'bg-emerald-50/80 border border-emerald-100 text-emerald-700',
+    titleHover: 'text-slate-800 group-hover:text-emerald-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(16,185,129,0.12)] hover:border-emerald-200',
+    arrowHover: 'group-hover:bg-emerald-600',
+    ctaHover: 'group-hover:text-emerald-600',
+    descSize: 'text-xs md:text-sm',
+  },
+  {
+    code: 'IKR3033',
+    codeLabel: 'Modul IKR 3033',
+    title: 'Fiber Cabling',
+    description: 'Kuasai struktur gentian optik, pemilihan kabel dan penyambung, fusion splicing, pengujian kuasa optik, OTDR serta konsultasi FiberPintar AI.',
+    Icon: Cable,
+    cornerBg: 'from-cyan-100',
+    iconBg: 'from-cyan-500 to-blue-600 shadow-cyan-500/30 group-hover:shadow-cyan-500/50',
+    badgeCls: 'bg-cyan-50/80 border border-cyan-100 text-cyan-700',
+    titleHover: 'text-slate-900 group-hover:text-cyan-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(6,182,212,0.15)] hover:border-cyan-200',
+    arrowHover: 'group-hover:bg-cyan-600',
+    ctaHover: 'group-hover:text-cyan-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3043',
+    codeLabel: 'Modul IKR 3043',
+    title: 'Computer Fundamental Network',
+    description: 'Nota asas rangkaian, jenis rangkaian, topologi, peranti, alamat IP & subnetting, protokol, keselamatan dan troubleshooting, lengkap dengan kalkulator IP dan kuiz 150 soalan.',
+    Icon: Network,
+    cornerBg: 'from-blue-100',
+    iconBg: 'from-blue-500 to-indigo-600 shadow-blue-500/30 group-hover:shadow-blue-500/50',
+    badgeCls: 'bg-blue-50/80 border border-blue-100 text-blue-700',
+    titleHover: 'text-slate-900 group-hover:text-blue-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(37,99,235,0.15)] hover:border-blue-200',
+    arrowHover: 'group-hover:bg-blue-600',
+    ctaHover: 'group-hover:text-blue-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3053',
+    codeLabel: 'Modul IKR 3053',
+    title: 'Wireless Technology',
+    description: 'Wireless Access Point, senibina AP, konfigurasi RF (2.4GHz/5GHz, channel, antenna), band steering dan piawaian Wi-Fi 802.11, lengkap dengan kuiz.',
+    Icon: Waves,
+    cornerBg: 'from-indigo-100',
+    iconBg: 'from-indigo-500 to-violet-600 shadow-indigo-500/30 group-hover:shadow-indigo-500/50',
+    badgeCls: 'bg-indigo-50/80 border border-indigo-100 text-indigo-700',
+    titleHover: 'text-slate-900 group-hover:text-indigo-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(99,102,241,0.15)] hover:border-indigo-200',
+    arrowHover: 'group-hover:bg-indigo-600',
+    ctaHover: 'group-hover:text-indigo-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3082',
+    codeLabel: 'Modul IKR 3082',
+    title: 'Network Documentation',
+    description: 'Senarai semak pemasangan & konfigurasi, rajah rangkaian & topologi, prosedur rekod konfigurasi, audit dan alat bantu, lengkap dengan kuiz.',
+    Icon: ClipboardCheck,
+    cornerBg: 'from-emerald-100',
+    iconBg: 'from-emerald-500 to-teal-600 shadow-emerald-500/30 group-hover:shadow-emerald-500/50',
+    badgeCls: 'bg-emerald-50/80 border border-emerald-100 text-emerald-700',
+    titleHover: 'text-slate-900 group-hover:text-emerald-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(16,185,129,0.15)] hover:border-emerald-200',
+    arrowHover: 'group-hover:bg-emerald-600',
+    ctaHover: 'group-hover:text-emerald-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3063',
+    codeLabel: 'Modul IKR 3063',
+    title: 'Ethernet Switching Essentials',
+    description: 'Jenis suis, kaedah pensuisan, antara muka, konfigurasi asas, VLAN, Inter-VLAN Routing dan keselamatan rangkaian (STP & Port Security), lengkap dengan kuiz.',
+    Icon: Network,
+    cornerBg: 'from-amber-100',
+    iconBg: 'from-amber-500 to-orange-600 shadow-amber-500/30 group-hover:shadow-amber-500/50',
+    badgeCls: 'bg-amber-50/80 border border-amber-100 text-amber-700',
+    titleHover: 'text-slate-900 group-hover:text-amber-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(217,119,6,0.15)] hover:border-amber-200',
+    arrowHover: 'group-hover:bg-amber-600',
+    ctaHover: 'group-hover:text-amber-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3073',
+    codeLabel: 'Modul IKR 3073',
+    title: 'Basic Routing Configuration',
+    description: 'Pengenalan router, boot & IOS, path determination, packet forwarding, konfigurasi asas, jadual penghalaan & static routing, lengkap dengan kuiz.',
+    Icon: Router,
+    cornerBg: 'from-sky-100',
+    iconBg: 'from-sky-500 to-blue-700 shadow-sky-500/30 group-hover:shadow-sky-500/50',
+    badgeCls: 'bg-sky-50/80 border border-sky-100 text-sky-700',
+    titleHover: 'text-slate-900 group-hover:text-sky-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(2,132,199,0.15)] hover:border-sky-200',
+    arrowHover: 'group-hover:bg-sky-600',
+    ctaHover: 'group-hover:text-sky-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3093',
+    codeLabel: 'Modul IKR 3093',
+    title: 'Server Essentials',
+    description: 'Senibina pelayan, mesin maya & hypervisor, pemasangan perkakasan, penyejukan, pengujian & RAID, perisian OS server, instalasi dan pengujian OS, lengkap dengan kuiz.',
+    Icon: Server,
+    cornerBg: 'from-cyan-100',
+    iconBg: 'from-slate-700 to-cyan-700 shadow-cyan-500/30 group-hover:shadow-cyan-500/50',
+    badgeCls: 'bg-cyan-50/80 border border-cyan-100 text-cyan-700',
+    titleHover: 'text-slate-900 group-hover:text-cyan-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(6,182,212,0.15)] hover:border-cyan-200',
+    arrowHover: 'group-hover:bg-cyan-600',
+    ctaHover: 'group-hover:text-cyan-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3103',
+    codeLabel: 'Modul IKR 3103',
+    title: 'Network Operating System',
+    description: 'Perkhidmatan rangkaian di Linux: Web Server (Apache/Nginx), DNS (BIND9), DHCP (ISC) dan Directory Server (OpenLDAP), lengkap dengan kuiz 150 soalan.',
+    Icon: Terminal,
+    cornerBg: 'from-green-100',
+    iconBg: 'from-green-500 to-emerald-700 shadow-green-500/30 group-hover:shadow-green-500/50',
+    badgeCls: 'bg-green-50/80 border border-green-100 text-green-700',
+    titleHover: 'text-slate-900 group-hover:text-green-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(22,163,74,0.15)] hover:border-green-200',
+    arrowHover: 'group-hover:bg-green-600',
+    ctaHover: 'group-hover:text-green-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3113',
+    codeLabel: 'Modul IKR 3113',
+    title: 'Network Monitoring Services',
+    description: 'Pemantauan rangkaian (NMS, SNMP) dan storan NAS/RAID, lengkap dengan kuiz 180 soalan.',
+    Icon: Radar,
+    cornerBg: 'from-rose-100',
+    iconBg: 'from-rose-500 to-fuchsia-700 shadow-rose-500/30 group-hover:shadow-rose-500/50',
+    badgeCls: 'bg-rose-50/80 border border-rose-100 text-rose-700',
+    titleHover: 'text-slate-900 group-hover:text-rose-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(225,29,72,0.15)] hover:border-rose-200',
+    arrowHover: 'group-hover:bg-rose-600',
+    ctaHover: 'group-hover:text-rose-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3133',
+    codeLabel: 'Modul IKR 3133',
+    title: 'Network Security Essentials',
+    description: 'Konsep, dasar, peraturan dan konfigurasi firewall rangkaian, lengkap dengan kuiz 120 soalan.',
+    Icon: Flame,
+    cornerBg: 'from-red-100',
+    iconBg: 'from-red-500 to-orange-700 shadow-red-500/30 group-hover:shadow-red-500/50',
+    badgeCls: 'bg-red-50/80 border border-red-100 text-red-700',
+    titleHover: 'text-slate-900 group-hover:text-red-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(220,38,38,0.15)] hover:border-red-200',
+    arrowHover: 'group-hover:bg-red-600',
+    ctaHover: 'group-hover:text-red-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3122',
+    codeLabel: 'Modul IKR 3122',
+    title: 'Project Management',
+    description: 'Tinjauan tapak, WLAN, liputan isyarat dan lukisan rangkaian, lengkap dengan kuiz 180 soalan.',
+    Icon: Compass,
+    cornerBg: 'from-violet-100',
+    iconBg: 'from-violet-500 to-fuchsia-700 shadow-violet-500/30 group-hover:shadow-violet-500/50',
+    badgeCls: 'bg-violet-50/80 border border-violet-100 text-violet-700',
+    titleHover: 'text-slate-900 group-hover:text-violet-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(124,58,237,0.15)] hover:border-violet-200',
+    arrowHover: 'group-hover:bg-violet-600',
+    ctaHover: 'group-hover:text-violet-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3143',
+    codeLabel: 'Modul IKR 3143',
+    title: 'Network Security Hardening',
+    description: 'Pengukuhan keselamatan rangkaian, dasar & audit, peralatan rangkaian dan sistem, lengkap dengan kuiz 120 soalan.',
+    Icon: ShieldCheck,
+    cornerBg: 'from-red-100',
+    iconBg: 'from-red-500 to-orange-700 shadow-red-500/30 group-hover:shadow-red-500/50',
+    badgeCls: 'bg-red-50/80 border border-red-100 text-red-700',
+    titleHover: 'text-slate-900 group-hover:text-red-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(220,38,38,0.15)] hover:border-red-200',
+    arrowHover: 'group-hover:bg-red-600',
+    ctaHover: 'group-hover:text-red-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3153',
+    codeLabel: 'Modul IKR 3153',
+    title: 'Network Automation Services',
+    description: 'Python, Bash, Perl, Ansible/Chef/Puppet, Git dan skrip automasi rangkaian, lengkap dengan kuiz 80 soalan.',
+    Icon: Bot,
+    cornerBg: 'from-cyan-100',
+    iconBg: 'from-cyan-500 to-teal-700 shadow-cyan-500/30 group-hover:shadow-cyan-500/50',
+    badgeCls: 'bg-cyan-50/80 border border-cyan-100 text-cyan-700',
+    titleHover: 'text-slate-900 group-hover:text-cyan-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(8,145,178,0.15)] hover:border-cyan-200',
+    arrowHover: 'group-hover:bg-cyan-600',
+    ctaHover: 'group-hover:text-cyan-600',
+    descSize: 'text-sm md:text-base',
+  },
+  {
+    code: 'IKR3163',
+    codeLabel: 'Modul IKR 3163',
+    title: 'Network Maintenance',
+    description: 'IPv4, subnetting, VLSM, IPv6, ancaman siber dan hardening end node, lengkap dengan kuiz 100 soalan.',
+    Icon: Wrench,
+    cornerBg: 'from-violet-100',
+    iconBg: 'from-violet-500 to-purple-700 shadow-violet-500/30 group-hover:shadow-violet-500/50',
+    badgeCls: 'bg-violet-50/80 border border-violet-100 text-violet-700',
+    titleHover: 'text-slate-900 group-hover:text-violet-700',
+    cardHover: 'hover:shadow-[0_20px_40px_rgb(124,58,237,0.15)] hover:border-violet-200',
+    arrowHover: 'group-hover:bg-violet-600',
+    ctaHover: 'group-hover:text-violet-600',
+    descSize: 'text-sm md:text-base',
+  },
+];
 
 const SEMESTERS = [
   { n: 1, count: 6, hover: 'hover:border-blue-300 hover:shadow-[0_16px_36px_rgb(37,99,235,0.15)]', title: 'group-hover:text-blue-700', chev: 'text-blue-600' },
@@ -140,44 +420,55 @@ const SEM_OF = {
 };
 
 const MODULE_TEXT = {
-  IKR3013: 'ikr3013 computer hardware & software pelajari anatomi dalaman komputer, evolusi komponen fizikal, sistem operasi, dan gunakan perunding ai untuk mereka spesifikasi pc. perunding ai',
-  IKR3023: 'ikr3023 network structured cabling kuasai topologi rangkaian, standard pengkabelan, jenis media kabel, fungsi patch panel, dan simulasi rak server 3d maya. simulasi rak 3d',
-  IKR3033: 'ikr3033 fiber cabling kuasai struktur gentian optik, pemilihan kabel dan penyambung, fusion splicing, pengujian kuasa optik, otdr serta konsultasi fiberpintar ai. fiberpintar ai otdr',
-  IKR3043: 'ikr3043 computer fundamental network nota asas rangkaian, jenis rangkaian, topologi, peranti, alamat ip & subnetting, protokol, keselamatan dan troubleshooting, lengkap dengan kalkulator ip dan kuiz 150 soalan. kalkulator ip kuiz 150 soalan',
-  IKR3053: 'ikr3053 wireless technology wireless access point, senibina ap, konfigurasi rf (2.4ghz/5ghz, channel, antenna), band steering dan piawaian wi-fi 802.11, lengkap dengan kuiz. kuiz',
-  IKR3082: 'ikr3082 network documentation senarai semak pemasangan & konfigurasi, rajah rangkaian & topologi, prosedur rekod konfigurasi, audit dan alat bantu, lengkap dengan kuiz. kuiz',
-  IKR3063: 'ikr3063 ethernet switching essentials jenis suis, kaedah pensuisan, antara muka, konfigurasi asas, vlan, inter-vlan routing dan keselamatan rangkaian (stp & port security), lengkap dengan kuiz. kuiz',
-  IKR3073: 'ikr3073 basic routing configuration pengenalan router, boot & ios, path determination, packet forwarding, konfigurasi asas, jadual penghalaan & static routing, lengkap dengan kuiz. kuiz',
-  IKR3093: 'ikr3093 server essentials senibina pelayan, mesin maya & hypervisor, pemasangan perkakasan, penyejukan, pengujian & raid, perisian os server, instalasi dan pengujian os, lengkap dengan kuiz. kuiz',
-  IKR3103: 'ikr3103 network operating system perkhidmatan rangkaian di linux: web server (apache/nginx), dns (bind9), dhcp (isc) dan directory server (openldap), lengkap dengan kuiz 150 soalan. kuiz 150 soalan',
-  IKR3113: 'ikr3113 network monitoring services pemantauan rangkaian (nms, snmp) dan storan nas/raid, lengkap dengan kuiz 180 soalan. kuiz 180 soalan',
-  IKR3133: 'ikr3133 network security essentials konsep, dasar, peraturan dan konfigurasi firewall rangkaian, lengkap dengan kuiz 120 soalan. kuiz 120 soalan',
-  IKR3122: 'ikr3122 project management tinjauan tapak, wlan, liputan isyarat dan lukisan rangkaian, lengkap dengan kuiz 180 soalan. kuiz 180 soalan',
-  IKR3143: 'ikr3143 network security hardening pengukuhan keselamatan rangkaian, dasar & audit, peralatan rangkaian dan sistem, lengkap dengan kuiz 120 soalan. kuiz 120 soalan',
-  IKR3153: 'ikr3153 network automation services python, bash, perl, ansible/chef/puppet, git dan skrip automasi rangkaian, lengkap dengan kuiz 80 soalan. kuiz 80 soalan',
-  IKR3163: 'ikr3163 network maintenance ipv4, subnetting, vlsm, ipv6, ancaman siber dan hardening end node, lengkap dengan kuiz 100 soalan. kuiz 100 soalan',
+  IKR3013: 'Computer Hardware & Software: pelajari anatomi dalaman komputer, evolusi komponen fizikal, sistem operasi, dan gunakan Perunding AI untuk mereka spesifikasi PC.',
+  IKR3023: 'Network Structured Cabling: kuasai topologi rangkaian, standard pengkabelan, jenis media kabel, fungsi patch panel, dan simulasi rak server 3D maya.',
+  IKR3033: 'Fiber Cabling: kuasai struktur gentian optik, pemilihan kabel dan penyambung, fusion splicing, pengujian kuasa optik, OTDR serta konsultasi FiberPintar AI.',
+  IKR3043: 'Computer Fundamental Network: nota asas rangkaian, jenis rangkaian, topologi, peranti, alamat IP & subnetting, protokol, keselamatan dan troubleshooting.',
+  IKR3053: 'Wireless Technology: wireless access point, senibina AP, konfigurasi RF (2.4GHz/5GHz, channel, antenna), band steering dan piawaian Wi-Fi 802.11.',
+  IKR3082: 'Network Documentation: senarai semak pemasangan & konfigurasi, rajah rangkaian & topologi, prosedur rekod konfigurasi, audit dan alat bantu.',
+  IKR3063: 'Ethernet Switching Essentials: jenis suis, kaedah pensuisan, antara muka, konfigurasi asas, VLAN, Inter-VLAN Routing dan keselamatan rangkaian.',
+  IKR3073: 'Basic Routing Configuration: pengenalan router, boot & IOS, path determination, packet forwarding, konfigurasi asas, jadual penghalaan & static routing.',
+  IKR3093: 'Server Essentials: senibina pelayan, mesin maya & hypervisor, pemasangan perkakasan, penyejukan, pengujian & RAID, perisian OS server dan instalasi.',
+  IKR3103: 'Network Operating System: perkhidmatan rangkaian di Linux: Web Server (Apache/Nginx), DNS (BIND9), DHCP (ISC) dan Directory Server (OpenLDAP).',
+  IKR3113: 'Network Monitoring Services: pemantauan rangkaian (NMS, SNMP) dan storan NAS/RAID.',
+  IKR3133: 'Network Security Essentials: konsep, dasar, peraturan dan konfigurasi firewall rangkaian.',
+  IKR3122: 'Project Management: tinjauan tapak, WLAN, liputan isyarat dan lukisan rangkaian.',
+  IKR3143: 'Network Security Hardening: pengukuhan keselamatan rangkaian, dasar & audit, peralatan rangkaian dan sistem.',
+  IKR3153: 'Network Automation Services: Python, Bash, Perl, Ansible/Chef/Puppet, Git dan skrip automasi rangkaian.',
+  IKR3163: 'Network Maintenance: IPv4, subnetting, VLSM, IPv6, ancaman siber dan hardening end node.',
 };
 
 export default function PortalIKR() {
   const [activeSLe, setActiveSLe] = useState(null);
+  const [moduleTarget, setModuleTarget] = useState(null);
+  const [masteryTab, setMasteryTab] = useState('overview');
+  const [expandedCard, setExpandedCard] = useState(null);
   const [activeSem, setActiveSem] = useState(null);
   const [landingTarget, setLandingTarget] = useState(null);
   const [lastModule,setLastModule] = useState(readLastModule);
   const [visibleSection,setVisibleSection] = useState('Utama');
   const [chooserOpen,setChooserOpen] = useState(false);
   const [labTab, setLabTab] = useState('');
+  const [adminRevision, setAdminRevision] = useState(0);
   const { theme } = useTheme();
+  useEffect(() => {
+    const onAdminChange = (e) => {
+      if (e?.detail?.reloadModules) setAdminRevision((v) => v + 1);
+    };
+    window.addEventListener(ADMIN_CHANGE_EVENT, onAdminChange);
+    return () => window.removeEventListener(ADMIN_CHANGE_EVENT, onAdminChange);
+  }, []);
   const openLab = (tab) => {
     setLabTab(tab);
     setActiveSLe('PCLAB');
   };
   // Halaman modul tiada header portal, jadi butang tema diletakkan terapung.
   const withTheme = (node) => (
-    <>
+    <div key={`${activeSLe}-${adminRevision}`}>
       <div className="esls-module-context"><Breadcrumb semester={SEM_OF[activeSLe]} code={activeSLe} onHome={()=>goLanding('home')} onSemester={()=>chooseSemester(SEM_OF[activeSLe])}/></div>
       {node}
       <ThemeToggle floating />
-    </>
+    </div>
   );
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -187,13 +478,55 @@ export default function PortalIKR() {
   const matchCount = Object.keys(SEM_OF).filter(show).length;
   // Dibaca semula pada setiap render, jadi kemajuan terkini muncul apabila pengguna kembali ke senarai modul
   const progress = Object.fromEntries(Object.keys(FEATURES).map((c) => [c, readProgress(c)]));
+  const masteryStore = loadMasteryStore();
+  const masteryByCode = Object.fromEntries(Object.keys(FEATURES).map((c) => [c, computeModuleMastery(masteryStore, c)]));
+  const overallMastery = computeOverallMastery(masteryStore);
+  const semMods = activeSem !== null ? overallMastery.modules.filter((m) => m.semester === activeSem) : [];
+  const semTopics = semMods.flatMap((m) => m.topics);
+  const semAssessed = semTopics.filter((t) => t.assessed);
+  const semPct = semAssessed.length > 0
+    ? Math.round(semAssessed.reduce((s, t) => s + t.pct, 0) / semAssessed.length)
+    : null;
+  const semMastered = semMods.reduce((s, m) => s + m.masteredCount, 0);
+  const semNeedsWork = semMods.reduce((s, m) => s + m.needsWorkCount, 0);
+  const semReadDone = semMods.reduce((s, m) => s + m.reading.done, 0);
+  const semReadTotal = semMods.reduce((s, m) => s + m.reading.total, 0);
+  const semReadPct = semReadTotal > 0 ? Math.round((semReadDone / semReadTotal) * 100) : 0;
+  const semRecs = activeSem !== null
+    ? getRecommendations(masteryStore, 16).filter((r) => r.semester === activeSem).slice(0, 4)
+    : [];
+  const semHistory = activeSem !== null
+    ? (masteryStore.history || []).filter((h) => SEM_OF[h.moduleCode] === activeSem)
+    : [];
 
-  const openModule = (code) => {
-    if (!Object.prototype.hasOwnProperty.call(SEM_OF,code)) return;
-    storeLastModule(code);setLastModule(code);setQuery('');setActiveSem(SEM_OF[code]);setActiveSLe(code);
+  const focusModuleCard = (code) => {
+    setExpandedCard(code);
+    window.setTimeout(() => {
+      document.getElementById(`mod-card-${code}`)?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'center',
+      });
+    }, 60);
   };
-  const chooseSemester = (n) => {setActiveSLe(null);setQuery('');setActiveSem(n);setLandingTarget(null);window.scrollTo({top:0,behavior:'auto'});};
-  const activeNav = chooserOpen?'Makmal':activeSem!==null||searching?'Modul':visibleSection;
+
+  const openMastery = (tab = 'overview') => {
+    setModuleTarget(null);
+    setMasteryTab(typeof tab === 'string' ? tab : 'overview');
+    setActiveSLe('MASTERY');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const openModule = (code, target = null) => {
+    if (!Object.prototype.hasOwnProperty.call(SEM_OF,code)) return;
+    storeLastModule(code);setLastModule(code);setQuery('');setActiveSem(SEM_OF[code]);setModuleTarget(target);setActiveSLe(code);
+  };
+  const moduleProps = {
+    onBackToPortal: () => { setModuleTarget(null); setActiveSLe(null); },
+    initialTarget: moduleTarget,
+    onOpenMastery: () => openMastery('overview'),
+  };
+  const chooseSemester = (n) => {setActiveSLe(null);setModuleTarget(null);setExpandedCard(null);setQuery('');setActiveSem(n);setLandingTarget(null);window.scrollTo({top:0,behavior:'auto'});};
+  const activeNav = activeSLe==='MASTERY'?'Mastery':chooserOpen?'Makmal':activeSem!==null||searching?'Modul':visibleSection;
   useEffect(() => {
     window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }, [activeSLe, activeSem]);
@@ -252,10 +585,25 @@ export default function PortalIKR() {
     );
   }
 
+  if (activeSLe === 'MASTERY') {
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <SmartMasteryDashboard
+          key={`mastery-${adminRevision}`}
+          initialTab={masteryTab}
+          backLabel={activeSem ? `Kembali ke Semester ${activeSem}` : 'Kembali ke Portal Utama'}
+          onBackToPortal={() => setActiveSLe(null)}
+          onOpenModule={openModule}
+          onSelectSemester={chooseSemester}
+        />
+      </Suspense>
+    );
+  }
+
   if (activeSLe === 'IKR3013') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3013 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3013 {...moduleProps} />
       </Suspense>
     );
   }
@@ -263,7 +611,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3023') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3023 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3023 {...moduleProps} />
       </Suspense>
     );
   }
@@ -271,7 +619,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3033') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3033 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3033 {...moduleProps} />
       </Suspense>
     );
   }
@@ -279,7 +627,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3043') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3043 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3043 {...moduleProps} />
       </Suspense>
     );
   }
@@ -287,7 +635,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3053') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3053 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3053 {...moduleProps} />
       </Suspense>
     );
   }
@@ -295,7 +643,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3082') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3082 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3082 {...moduleProps} />
       </Suspense>
     );
   }
@@ -303,7 +651,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3093') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3093 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3093 {...moduleProps} />
       </Suspense>
     );
   }
@@ -311,7 +659,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3063') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3063 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3063 {...moduleProps} />
       </Suspense>
     );
   }
@@ -319,7 +667,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3073') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3073 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3073 {...moduleProps} />
       </Suspense>
     );
   }
@@ -327,7 +675,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3103') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3103 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3103 {...moduleProps} />
       </Suspense>
     );
   }
@@ -335,7 +683,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3113') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3113 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3113 {...moduleProps} />
       </Suspense>
     );
   }
@@ -343,7 +691,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3133') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3133 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3133 {...moduleProps} />
       </Suspense>
     );
   }
@@ -351,7 +699,7 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3122') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3122 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3122 {...moduleProps} />
       </Suspense>
     );
   }
@@ -359,21 +707,21 @@ export default function PortalIKR() {
   if (activeSLe === 'IKR3143') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3143 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3143 {...moduleProps} />
       </Suspense>
     );
   }
   if (activeSLe === 'IKR3153') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3153 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3153 {...moduleProps} />
       </Suspense>
     );
   }
   if (activeSLe === 'IKR3163') {
     return withTheme(
       <Suspense fallback={<LoadingScreen />}>
-        <ModuleIKR3163 onBackToPortal={() => setActiveSLe(null)} />
+        <ModuleIKR3163 {...moduleProps} />
       </Suspense>
     );
   }
@@ -385,7 +733,8 @@ export default function PortalIKR() {
         onHome={() => goLanding('home')}
         onSemester={() => goLanding('pilih-semester')}
         onGuide={() => goLanding('eslux-guide')}
-        onChooseLab={() => goLanding('makmal')} />
+        onChooseLab={() => goLanding('makmal')}
+        onMastery={openMastery} />
       
       {/* KOD CSS ANIMASI */}
       <style>{`
@@ -431,7 +780,14 @@ export default function PortalIKR() {
 
         {activeSem === null && !searching && (
           <>
-            <ResumeLearning code={lastModule} semester={SEM_OF[lastModule]} progress={progress[lastModule]} onOpen={openModule}/>
+            <ResumeLearning
+              code={lastModule}
+              semester={SEM_OF[lastModule]}
+              progress={progress[lastModule]}
+              onOpen={openModule}
+              mastery={overallMastery}
+              onOpenMastery={() => openMastery('overview')}
+            />
             <LearningHub onBegin={()=>openModule('IKR3013')} onReview={()=>goLanding('pilih-semester')} onPractice={()=>goLanding('makmal')}/>
             <SemesterRacks semesters={SEMESTERS} onSelect={chooseSemester} />
 
@@ -454,542 +810,254 @@ export default function PortalIKR() {
                 <p className="text-slate-600 font-medium mt-2" role="status">{matchCount} modul sepadan dengan &ldquo;{query.trim()}&rdquo;</p>
               </div>
             ) : (
-            <div className="max-w-6xl mx-auto w-full mb-8 md:mb-10">
-              <button onClick={() => setActiveSem(null)} className="inline-flex items-center gap-2 bg-white/80 hover:bg-white border border-slate-200 px-4 py-2 min-h-11 rounded-xl text-sm font-bold text-slate-700 shadow-sm transition-colors">
-                <ArrowLeft size={18} aria-hidden="true" /> Semua Semester
-              </button>
-              <p className="text-[11px] font-bold tracking-[.3em] text-blue-700 uppercase font-mono mt-6 mb-2">{`// Rack ${String(activeSem).padStart(2, '0')}`}</p>
-              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-slate-900">Semester {activeSem}</h2>
-              <p className="text-slate-600 font-medium mt-2">{SEMESTERS[activeSem - 1].count} modul tersedia. Pilih modul untuk memulakan sesi.</p>
-              <div className="flex flex-wrap gap-2 mt-4" role="group" aria-label="Tukar semester">
-                {SEMESTERS.map((sem) => (
-                  <button key={sem.n} onClick={() => setActiveSem(sem.n)} aria-pressed={sem.n === activeSem}
-                    className={`px-4 min-h-11 rounded-xl text-sm font-black border transition-colors ${sem.n === activeSem ? 'bg-slate-900 text-white border-slate-900' : 'bg-white/80 text-slate-600 border-slate-200 hover:bg-white'}`}>
-                    Sem {sem.n}
+            <section className="sms-panel sms-sem-bar max-w-6xl mx-auto w-full mb-8 md:mb-10 space-y-4" aria-label={`Smart Mastery Semester ${activeSem}`}>
+              {/* Row 1: Unified Header + High-contrast Semester Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSem(null)}
+                    className="sms-btn sms-btn-secondary text-xs min-h-[44px]"
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" /> Semua Semester
                   </button>
-                ))}
+                  <div className="min-w-0">
+                    <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
+                      <TrendingUp size={20} className="text-sky-500 shrink-0" aria-hidden="true" />
+                      <span>Smart Mastery · Semester {activeSem}</span>
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                      {SEMESTERS[activeSem - 1].count} modul · Learn. Assess. Analyse. Master.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="sms-seg-group" role="group" aria-label="Tukar semester">
+                  {SEMESTERS.map((sem) => (
+                    <button
+                      key={sem.n}
+                      type="button"
+                      onClick={() => { setActiveSem(sem.n); setExpandedCard(null); }}
+                      aria-pressed={sem.n === activeSem}
+                      className={`sms-seg-btn ${sem.n === activeSem ? 'is-active' : ''}`}
+                    >
+                      Sem {sem.n}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+
+              {/* Row 2: 4 KPI Tiles */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="sms-sem-tile">
+                  <p className="sms-sem-label">Penguasaan Sem {activeSem}</p>
+                  <p className="sms-sem-value sms-tabular">{semPct !== null ? `${semPct}%` : 'Belum Dinilai'}</p>
+                  <p className="sms-sem-sub">{semAssessed.length}/{semTopics.length} topik dinilai</p>
+                </div>
+                <div className="sms-sem-tile">
+                  <p className="sms-sem-label">Topik Dikuasai</p>
+                  <p className="sms-sem-value sms-tabular text-emerald-600 dark:text-emerald-400">{semMastered}/{semTopics.length} KP</p>
+                  <p className="sms-sem-sub">tahap Mastered (&gt;= 80%)</p>
+                </div>
+                <div className="sms-sem-tile">
+                  <p className="sms-sem-label">Perlu Pemulihan</p>
+                  <p className="sms-sem-value sms-tabular text-amber-600 dark:text-amber-400">{semNeedsWork}</p>
+                  <p className="sms-sem-sub">skor di bawah 80%</p>
+                </div>
+                <div className="sms-sem-tile">
+                  <p className="sms-sem-label">Kemajuan Bacaan</p>
+                  <p className="sms-sem-value sms-tabular">{semReadPct}%</p>
+                  <p className="sms-sem-sub">{semReadDone}/{semReadTotal} bahagian</p>
+                </div>
+              </div>
+
+              {/* Row 3: Smart Mastery Graph */}
+              <SemesterMasteryChart
+                semester={activeSem}
+                modules={semMods}
+                history={semHistory}
+                onSelectModule={focusModuleCard}
+              />
+
+              {/* Row 4: Quick Analytics Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Data disimpan secara tempatan pada pelayar ini (ambang analitik eSL-IKR, bukan skema pemarkahan rasmi JTM).
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openMastery('mistakes')}
+                    className="sms-btn sms-btn-secondary text-xs min-h-[44px]"
+                  >
+                    Kesilapan Saya ({overallMastery.activeMistakes})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openMastery('history')}
+                    className="sms-btn sms-btn-secondary text-xs min-h-[44px]"
+                  >
+                    Sejarah &amp; Graf ({overallMastery.totalAttempts})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openMastery('report')}
+                    className="sms-btn sms-btn-primary text-xs min-h-[44px]"
+                  >
+                    Laporan Prestasi
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 5: Conditional Weak-Topic Recommendations */}
+              {semRecs.length > 0 && (
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-700/70 space-y-2.5">
+                  <p className="text-xs font-bold flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                    <AlertCircle size={15} aria-hidden="true" />
+                    <span>Topik Perlu Perhatian (Semester {activeSem})</span>
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {semRecs.map((rec) => (
+                      <div key={rec.topicId} className="sms-sem-tile flex flex-col gap-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{rec.moduleCode} · {rec.kpCode}</p>
+                            <p className="text-xs sm:text-sm font-bold leading-snug">{rec.title}</p>
+                          </div>
+                          <span className={`sms-badge sms-tabular shrink-0 ${TONE_CLASS[rec.classification.tone]}`}>{rec.pct}%</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openModule(rec.moduleCode, { view: rec.noteSectionId })}
+                            className="sms-btn sms-btn-secondary text-xs min-h-[44px]"
+                          >
+                            <BookOpen size={14} aria-hidden="true" /> Buka Nota
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openModule(rec.moduleCode, { view: 'quiz', quizMode: 'learn', kpId: rec.kpId })}
+                            className="sms-btn sms-btn-primary text-xs min-h-[44px]"
+                          >
+                            <TrendingUp size={14} aria-hidden="true" /> Latih Pemulihan
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
             )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 pb-12">
           {searching && matchCount === 0 && (
             <p className="md:col-span-2 text-slate-600 font-medium">Tiada modul sepadan. Cuba kata kunci lain.</p>
           )}
-          {/* KAD IKR3013 */}
-          {show('IKR3013') && (
-          <button 
-            onClick={() => openModule('IKR3013')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(37,99,235,0.12)] hover:-translate-y-2 hover:border-blue-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-blue-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-blue-500/30 group-hover:shadow-blue-500/50 transition-shadow">
-                <Cpu className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-              
-              <div className="inline-block px-3 py-1 bg-blue-50/80 border border-blue-100 text-blue-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3013
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-800 mb-3 md:mb-4 group-hover:text-blue-700 transition-colors">Computer Hardware & Software</h3>
-              
-              <p className="text-slate-700 text-xs md:text-sm leading-relaxed mb-4 font-medium">
-                Pelajari anatomi dalaman komputer, evolusi komponen fizikal, sistem operasi, dan gunakan Perunding AI untuk mereka spesifikasi PC.
-              </p>
-            </div>
+          {MODULE_CARDS.filter((card) => show(card.code)).map((card) => {
+            const { Icon } = card;
+            const modMastery = masteryByCode[card.code];
+            const isExp = expandedCard === card.code;
+            const topics = modMastery?.topics || [];
+            return (
+              <article
+                key={card.code}
+                id={`mod-card-${card.code}`}
+                className={`group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:-translate-y-2 transition-all duration-500 relative overflow-hidden flex flex-col h-full ${card.cardHover}`}
+              >
+                <div className={`absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl ${card.cornerBg} to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700`}></div>
 
-            <CardMeta code="IKR3013" progress={progress} />
+                <button
+                  type="button"
+                  onClick={() => openModule(card.code)}
+                  className="relative z-10 flex-1 text-left w-full cursor-pointer"
+                >
+                  <div className={`bg-gradient-to-br ${card.iconBg} text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg transition-shadow`}>
+                    <Icon className="w-6 h-6 md:w-8 md:h-8" aria-hidden="true" />
+                  </div>
 
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-blue-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-blue-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
+                  <div className={`inline-block px-3 py-1 ${card.badgeCls} text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm`}>
+                    {card.codeLabel}
+                  </div>
+                  <h3 className={`text-xl md:text-2xl font-black mb-3 md:mb-4 transition-colors ${card.titleHover}`}>
+                    {card.title}
+                  </h3>
 
-          {/* KAD IKR3023 */}
-          {show('IKR3023') && (
-          <button 
-            onClick={() => openModule('IKR3023')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(16,185,129,0.12)] hover:-translate-y-2 hover:border-emerald-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-emerald-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-emerald-500/30 group-hover:shadow-emerald-500/50 transition-shadow">
-                <Network className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-              
-              <div className="inline-block px-3 py-1 bg-emerald-50/80 border border-emerald-100 text-emerald-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3023
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-800 mb-3 md:mb-4 group-hover:text-emerald-700 transition-colors">Network Structured Cabling</h3>
-              
-              <p className="text-slate-700 text-xs md:text-sm leading-relaxed mb-4 font-medium">
-                Kuasai topologi rangkaian, standard pengkabelan, jenis media kabel, fungsi Patch Panel, dan simulasi Rak Server 3D maya.
-              </p>
-            </div>
+                  <p className={`text-slate-700 ${card.descSize} leading-relaxed mb-4 font-medium`}>
+                    {card.description}
+                  </p>
+                </button>
 
-            <CardMeta code="IKR3023" progress={progress} />
+                <CardMeta code={card.code} progress={progress} mastery={modMastery} />
 
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-emerald-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-emerald-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
+                <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openModule(card.code)}
+                    className="inline-flex items-center gap-3 md:gap-4 min-h-[44px] cursor-pointer"
+                  >
+                    <span className={`bg-slate-900 text-white p-2.5 md:p-3 rounded-xl transition-colors shadow-md ${card.arrowHover}`}>
+                      <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" aria-hidden="true" />
+                    </span>
+                    <span className={`text-xs md:text-sm font-bold text-slate-700 transition-colors uppercase tracking-wide ${card.ctaHover}`}>
+                      Buka Modul
+                    </span>
+                  </button>
 
-          {/* KAD IKR3033 */}
-          {show('IKR3033') && (
-          <button 
-            onClick={() => openModule('IKR3033')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(6,182,212,0.15)] hover:-translate-y-2 hover:border-cyan-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-cyan-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-cyan-500 to-blue-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-cyan-500/30 group-hover:shadow-cyan-500/50 transition-shadow">
-                <Cable className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
+                  {topics.length > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={isExp}
+                      onClick={() => setExpandedCard(isExp ? null : card.code)}
+                      className="sms-panel sms-btn sms-btn-secondary text-xs min-h-[44px]"
+                    >
+                      {isExp ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                      <span>Analisis Topik ({topics.length})</span>
+                    </button>
+                  )}
+                </div>
 
-              <div className="inline-block px-3 py-1 bg-cyan-50/80 border border-cyan-100 text-cyan-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3033
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-cyan-700 transition-colors">Fiber Cabling</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Kuasai struktur gentian optik, pemilihan kabel dan penyambung, fusion splicing, pengujian kuasa optik, OTDR serta konsultasi FiberPintar AI.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3033" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-cyan-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-cyan-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3043 */}
-          {show('IKR3043') && (
-          <button 
-            onClick={() => openModule('IKR3043')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(37,99,235,0.15)] hover:-translate-y-2 hover:border-blue-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-blue-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-blue-500/30 group-hover:shadow-blue-500/50 transition-shadow">
-                <Network className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-blue-50/80 border border-blue-100 text-blue-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3043
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-blue-700 transition-colors">Computer Fundamental Network</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Nota asas rangkaian, jenis rangkaian, topologi, peranti, alamat IP &amp; subnetting, protokol, keselamatan dan troubleshooting, lengkap dengan kalkulator IP dan kuiz 150 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3043" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-blue-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-blue-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3053 */}
-          {show('IKR3053') && (
-          <button 
-            onClick={() => openModule('IKR3053')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(99,102,241,0.15)] hover:-translate-y-2 hover:border-indigo-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-indigo-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-indigo-500 to-violet-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-indigo-500/30 group-hover:shadow-indigo-500/50 transition-shadow">
-                <Waves className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-indigo-50/80 border border-indigo-100 text-indigo-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3053
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-indigo-700 transition-colors">Wireless Technology</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Wireless Access Point, senibina AP, konfigurasi RF (2.4GHz/5GHz, channel, antenna), band steering dan piawaian Wi-Fi 802.11, lengkap dengan kuiz.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3053" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-indigo-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-indigo-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3082 */}
-          {show('IKR3082') && (
-          <button 
-            onClick={() => openModule('IKR3082')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(16,185,129,0.15)] hover:-translate-y-2 hover:border-emerald-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-emerald-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-emerald-500/30 group-hover:shadow-emerald-500/50 transition-shadow">
-                <ClipboardCheck className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-emerald-50/80 border border-emerald-100 text-emerald-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3082
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-emerald-700 transition-colors">Network Documentation</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Senarai semak pemasangan &amp; konfigurasi, rajah rangkaian &amp; topologi, prosedur rekod konfigurasi, audit dan alat bantu, lengkap dengan kuiz.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3082" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-emerald-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-emerald-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-
-          {/* KAD IKR3063 */}
-          {show('IKR3063') && (
-          <button 
-            onClick={() => openModule('IKR3063')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(217,119,6,0.15)] hover:-translate-y-2 hover:border-amber-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-amber-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-amber-500 to-orange-600 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-amber-500/30 group-hover:shadow-amber-500/50 transition-shadow">
-                <Network className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-              <div className="inline-block px-3 py-1 bg-amber-50/80 border border-amber-100 text-amber-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3063
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-amber-700 transition-colors">Ethernet Switching Essentials</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Jenis suis, kaedah pensuisan, antara muka, konfigurasi asas, VLAN, Inter-VLAN Routing dan keselamatan rangkaian (STP &amp; Port Security), lengkap dengan kuiz.
-              </p>
-            </div>
-            <CardMeta code="IKR3063" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-amber-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-amber-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3073 */}
-          {show('IKR3073') && (
-          <button 
-            onClick={() => openModule('IKR3073')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(2,132,199,0.15)] hover:-translate-y-2 hover:border-sky-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-sky-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-sky-500 to-blue-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-sky-500/30 group-hover:shadow-sky-500/50 transition-shadow">
-                <Router className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-              <div className="inline-block px-3 py-1 bg-sky-50/80 border border-sky-100 text-sky-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3073
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-sky-700 transition-colors">Basic Routing Configuration</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Pengenalan router, boot &amp; IOS, path determination, packet forwarding, konfigurasi asas, jadual penghalaan &amp; static routing, lengkap dengan kuiz.
-              </p>
-            </div>
-            <CardMeta code="IKR3073" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-sky-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-sky-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3093 */}
-          {show('IKR3093') && (
-          <button 
-            onClick={() => openModule('IKR3093')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(6,182,212,0.15)] hover:-translate-y-2 hover:border-cyan-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-cyan-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-slate-700 to-cyan-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-cyan-500/30 group-hover:shadow-cyan-500/50 transition-shadow">
-                <Server className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-cyan-50/80 border border-cyan-100 text-cyan-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3093
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-cyan-700 transition-colors">Server Essentials</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Senibina pelayan, mesin maya &amp; hypervisor, pemasangan perkakasan, penyejukan, pengujian &amp; RAID, perisian OS server, instalasi dan pengujian OS, lengkap dengan kuiz.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3093" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-cyan-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-cyan-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3103 */}
-          {show('IKR3103') && (
-          <button 
-            onClick={() => openModule('IKR3103')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(22,163,74,0.15)] hover:-translate-y-2 hover:border-green-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-green-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-green-500 to-emerald-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-green-500/30 group-hover:shadow-green-500/50 transition-shadow">
-                <Terminal className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-green-50/80 border border-green-100 text-green-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3103
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-green-700 transition-colors">Network Operating System</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Perkhidmatan rangkaian di Linux: Web Server (Apache/Nginx), DNS (BIND9), DHCP (ISC) dan Directory Server (OpenLDAP), lengkap dengan kuiz 150 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3103" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-green-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-green-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3113 */}
-          {show('IKR3113') && (
-          <button 
-            onClick={() => openModule('IKR3113')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(225,29,72,0.15)] hover:-translate-y-2 hover:border-rose-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-rose-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-rose-500 to-fuchsia-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-rose-500/30 group-hover:shadow-rose-500/50 transition-shadow">
-                <Radar className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-rose-50/80 border border-rose-100 text-rose-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3113
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-rose-700 transition-colors">Network Monitoring Services</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Pemantauan rangkaian (NMS, SNMP) dan storan NAS/RAID, lengkap dengan kuiz 180 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3113" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-rose-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-rose-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3133 */}
-          {show('IKR3133') && (
-          <button 
-            onClick={() => openModule('IKR3133')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(220,38,38,0.15)] hover:-translate-y-2 hover:border-red-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-red-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-red-500 to-orange-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-red-500/30 group-hover:shadow-red-500/50 transition-shadow">
-                <Flame className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-red-50/80 border border-red-100 text-red-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3133
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-red-700 transition-colors">Network Security Essentials</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Konsep, dasar, peraturan dan konfigurasi firewall rangkaian, lengkap dengan kuiz 120 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3133" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-red-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-red-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3122 */}
-          {show('IKR3122') && (
-          <button 
-            onClick={() => openModule('IKR3122')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(124,58,237,0.15)] hover:-translate-y-2 hover:border-violet-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-violet-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-violet-500 to-fuchsia-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-violet-500/30 group-hover:shadow-violet-500/50 transition-shadow">
-                <Compass className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-violet-50/80 border border-violet-100 text-violet-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3122
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-violet-700 transition-colors">Project Management</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Tinjauan tapak, WLAN, liputan isyarat dan lukisan rangkaian, lengkap dengan kuiz 180 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3122" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-violet-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-violet-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-
-
-          {/* KAD IKR3143 */}
-          {show('IKR3143') && (
-          <button 
-            onClick={() => openModule('IKR3143')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(220,38,38,0.15)] hover:-translate-y-2 hover:border-red-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-red-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-red-500 to-orange-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-red-500/30 group-hover:shadow-red-500/50 transition-shadow">
-                <ShieldCheck className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-red-50/80 border-red-100 text-red-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3143
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-red-700 transition-colors">Network Security Hardening</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Pengukuhan keselamatan rangkaian, dasar &amp; audit, peralatan rangkaian dan sistem, lengkap dengan kuiz 120 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3143" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-red-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-red-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3153 */}
-          {show('IKR3153') && (
-          <button 
-            onClick={() => openModule('IKR3153')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(8,145,178,0.15)] hover:-translate-y-2 hover:border-cyan-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-cyan-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-cyan-500 to-teal-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-cyan-500/30 group-hover:shadow-cyan-500/50 transition-shadow">
-                <Bot className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-cyan-50/80 border-cyan-100 text-cyan-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3153
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-cyan-700 transition-colors">Network Automation Services</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                Python, Bash, Perl, Ansible/Chef/Puppet, Git dan skrip automasi rangkaian, lengkap dengan kuiz 80 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3153" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-cyan-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-cyan-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
-
-          {/* KAD IKR3163 */}
-          {show('IKR3163') && (
-          <button 
-            onClick={() => openModule('IKR3163')}
-            className="group text-left bg-white/70 backdrop-blur-xl rounded-[2rem] p-6 md:p-8 border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(124,58,237,0.15)] hover:-translate-y-2 hover:border-violet-200 transition-all duration-500 relative overflow-hidden flex flex-col h-full"
-          >
-            <div className="absolute top-0 right-0 w-24 h-24 md:w-32 md:h-32 bg-gradient-to-bl from-violet-100 to-transparent rounded-bl-full -z-10 transition-transform group-hover:scale-125 duration-700"></div>
-            <div className="relative z-10 flex-1">
-              <div className="bg-gradient-to-br from-violet-500 to-purple-700 text-white w-12 h-12 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mb-6 md:mb-8 shadow-lg shadow-violet-500/30 group-hover:shadow-violet-500/50 transition-shadow">
-                <Wrench className="w-6 h-6 md:w-8 md:h-8" />
-              </div>
-
-              <div className="inline-block px-3 py-1 bg-violet-50/80 border-violet-100 text-violet-700 text-[10px] font-black rounded-lg mb-3 md:mb-4 tracking-widest uppercase shadow-sm">
-                Modul IKR 3163
-              </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-3 md:mb-4 group-hover:text-violet-700 transition-colors">Network Maintenance</h3>
-              <p className="text-slate-700 text-sm md:text-base leading-relaxed mb-4 font-medium">
-                IPv4, subnetting, VLSM, IPv6, ancaman siber dan hardening end node, lengkap dengan kuiz 100 soalan.
-              </p>
-            </div>
-
-            <CardMeta code="IKR3163" progress={progress} />
-
-            <div className="relative z-10 mt-auto flex items-center gap-3 md:gap-4">
-              <div className="bg-slate-900 text-white p-2.5 md:p-3 rounded-xl group-hover:bg-violet-600 transition-colors shadow-md">
-                <ChevronRight size={20} strokeWidth={2.75} color="#ffffff" className="md:w-6 md:h-6" />
-              </div>
-              <span className="text-xs md:text-sm font-bold text-slate-700 group-hover:text-violet-600 transition-colors uppercase tracking-wide">Buka Modul</span>
-            </div>
-          </button>
-          )}
+                {isExp && modMastery && (
+                  <div className="sms-panel sms-card-topics relative z-10 space-y-2.5">
+                    {topics.map((t) => (
+                      <div key={t.topicId} className="sms-topic-row space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="font-bold min-w-0 break-words">{t.kpCode}: {t.title}</span>
+                          <span className={`sms-badge sms-tabular shrink-0 ${TONE_CLASS[t.classification.tone]}`}>
+                            {t.assessed ? `${t.pct}% · ${t.classification.label}` : 'Belum Dinilai'}
+                          </span>
+                        </div>
+                        <div className="sms-bar-track">
+                          <div className="sms-bar-fill" style={{ width: `${t.pct ?? 0}%`, background: BAR_COLOR[t.classification.tone] }} />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                          <span className="sms-tabular">
+                            Dijawab: {t.distinctAnswered}/{t.questionCount} · Betul: {t.distinctCorrect} · Salah: {t.distinctIncorrect}
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openModule(card.code, { view: t.noteSectionId })}
+                              className="sms-btn sms-btn-secondary text-[11px] min-h-[44px] px-3 py-1.5"
+                            >
+                              Buka nota
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openModule(card.code, { view: 'quiz', quizMode: 'learn', kpId: t.kpId })}
+                              className="sms-btn sms-btn-primary text-[11px] min-h-[44px] px-3 py-1.5"
+                            >
+                              Latih
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
 
 
         </div>

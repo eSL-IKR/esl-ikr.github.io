@@ -1,0 +1,158 @@
+/* eSL-IKR Note Clarity Layer: calm eModul-IKR-inspired visual rhythm,
+   sticky scroll progress, checkmark bullets, and elevated micro-cards. */
+
+.esl-read-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.35);
+  pointer-events: none;
+}
+
+.esl-read-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #8b5cf6);
+  transition: width 120ms linear;
+}
+
+/* Comfortable reading width & generous vertical breathing room */
+.esl-note-clarity > div.max-w-6xl {
+  max-width: 64rem;
+}
+
+.esl-note-clarity p {
+  line-height: 1.72;
+}
+
+.esl-note-clarity li {
+  line-height: 1.66;
+}
+
+/* Turn plain dense bullet lists into crisp checkmark rows */
+.esl-note-clarity ul.list-disc {
+  list-style: none;
+  padding-left: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.esl-note-clarity ul.list-disc > li {
+  position: relative;
+  padding: 0.45rem 0.65rem 0.45rem 1.85rem;
+  border-radius: 0.7rem;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.esl-note-clarity ul.list-disc > li::before {
+  content: '';
+  position: absolute;
+  left: 0.62rem;
+  top: 0.74rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 9999px;
+  background-color: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2338bdf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.2L6.6 11.3L12.5 4.8'/%3E%3C/svg%3E");
+  background-size: 0.65rem 0.65rem;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Break multi-paragraph prose walls into scannable icon-anchored point cards */
+.esl-note-clarity [data-esl-points="1"] > p {
+  position: relative;
+  padding: 0.7rem 0.9rem 0.7rem 2.45rem;
+  border-radius: 0.85rem;
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  margin-top: 0.65rem !important;
+}
+
+.esl-note-clarity [data-esl-points="1"] > p:first-child {
+  margin-top: 0 !important;
+}
+
+.esl-note-clarity [data-esl-points="1"] > p::before {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  top: 0.88rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 0.4rem;
+  background-color: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4l4 4-4 4'/%3E%3C/svg%3E");
+  background-size: 0.72rem 0.72rem;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Numbered theory lists with crisp pill counters */
+.esl-note-clarity ol.list-decimal {
+  list-style: none;
+  padding-left: 0;
+  counter-reset: esl-step;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.esl-note-clarity ol.list-decimal > li {
+  counter-increment: esl-step;
+  position: relative;
+  padding: 0.6rem 0.85rem 0.6rem 2.55rem;
+  border-radius: 0.8rem;
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.esl-note-clarity ol.list-decimal > li::before {
+  content: counter(esl-step);
+  position: absolute;
+  left: 0.7rem;
+  top: 0.68rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+/* Elevate plain iconless sub-cards inside grid containers */
+.esl-note-clarity .grid > div.rounded-xl.border.p-3,
+.esl-note-clarity .grid > div.rounded-xl.border.p-4 {
+  border-top: 2px solid rgba(99, 102, 241, 0.45);
+  padding: 1rem;
+  box-shadow: 0 4px 12px -6px rgba(2, 6, 23, 0.25);
+}
+
+/* Give articles and tables cleaner separation inside long note views */
+.esl-note-clarity article {
+  border-radius: 1.25rem;
+}
+
+.esl-note-clarity table {
+  font-size: 0.875rem;
+}
+
+.esl-note-clarity th,
+.esl-note-clarity td {
+  padding: 0.75rem 0.95rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esl-read-progress-fill {
+    transition: none;
+  }
+}

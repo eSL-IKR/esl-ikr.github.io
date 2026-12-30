@@ -1,11 +1,15 @@
 import ModuleMenu, { ModuleActivities } from './ModuleMenu';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ikr3133QuizSets } from './IKR3133QuizData.js';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEnhancerBar';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
+import { isAdminActive } from './mastery/adminMode.js';
 import HeadingIcon from './headingIcons';
 import {
   AlertTriangle, Award, Boxes, Check, CheckCircle, ChevronRight, CircleDot,
   Cloud, Copy, Cpu, Flame, Globe, Home, KeyRound, ListChecks, Lock, Network, RotateCcw,
-  ScrollText, Server, Settings, ShieldAlert, Sparkles, Terminal, XCircle, ArrowLeft,
+  ScrollText, Server, Settings, ShieldAlert, Lightbulb, Terminal, XCircle, ArrowLeft,
 } from 'lucide-react';
 
 const sections = [
@@ -90,8 +94,13 @@ function PageHeader({ title, subtitle, icon: Icon, onBack, accent = 'blue' }) {
 
 function InfoCard({ title, children, icon: Icon = CircleDot }) {
   return (
-    <article className="fw-card fw-reveal bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm">
-      <h3 className="font-black text-slate-900 text-lg flex items-center gap-2 mb-3"><Icon size={20} className="fw-card-icon text-red-600" /> {title}</h3>
+    <article className="fw-card fw-reveal bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-300 hover:shadow-md">
+      <h3 className="font-black text-slate-900 text-lg flex items-center gap-3 mb-3.5">
+        <span className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+          <Icon size={20} className="fw-card-icon" aria-hidden="true" />
+        </span>
+        <span>{title}</span>
+      </h3>
       <div className="text-sm md:text-base text-slate-600 leading-relaxed">{children}</div>
     </article>
   );
@@ -100,7 +109,7 @@ function InfoCard({ title, children, icon: Icon = CircleDot }) {
 function NotaPenting({ children }) {
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex gap-3">
-      <Sparkles size={22} className="text-amber-600 shrink-0 mt-0.5" />
+      <Lightbulb size={22} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
       <div><p className="text-xs font-black uppercase tracking-wide text-amber-700 mb-1">Nota Penting</p><div className="text-sm text-amber-900 leading-relaxed">{children}</div></div>
     </div>
   );
@@ -240,7 +249,12 @@ function PacketFlowDiagram() {
         <rect x="500" y="60" width="110" height="56" rx="12" fill="#0f172a" /><text x="555" y="92" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">Rangkaian Dalaman</text>
         <line x1="120" y1="88" x2="253" y2="88" stroke={step >= 0 ? '#94a3b8' : '#e2e8f0'} strokeWidth="3" markerEnd="url(#pfArrow)" />
         {step >= 2 && cur.verdict === 'allow' && <line x1="365" y1="88" x2="498" y2="88" stroke="#16a34a" strokeWidth="3" markerEnd="url(#pfArrow)" />}
-        {step >= 2 && cur.verdict === 'deny' && <text x="430" y="83" textAnchor="middle" fontSize="20" fill="#dc2626">✕</text>}
+        {step >= 2 && cur.verdict === 'deny' && (
+          <g stroke="#dc2626" strokeWidth="3.2" strokeLinecap="round" aria-label="Disekat">
+            <line x1="422" y1="70" x2="438" y2="86" />
+            <line x1="438" y1="70" x2="422" y2="86" />
+          </g>
+        )}
       </svg>
       <p className="text-sm text-slate-700 bg-slate-50 rounded-xl border border-slate-200 p-3 mt-3 min-h-[64px]" aria-live="polite">{cur.text}</p>
       <div className="flex gap-2 mt-3 flex-wrap">
@@ -902,8 +916,7 @@ function Quiz() {
 }
 
 /* ---------------- KOMPONEN UTAMA ---------------- */
-export default function IKR3133({ onBackToPortal }) {
-  const [view, setView] = useState('menu');
+export default function IKR3133({ onBackToPortal, initialTarget = null, onOpenMastery }) {
   const [readState, setReadState] = useState(() => {
     const fallback = [false, false, false, false, false, false, false, false];
     try {
@@ -914,6 +927,17 @@ export default function IKR3133({ onBackToPortal }) {
     }
     return fallback;
   });
+  const quizUnlocked = readState[sections.length - 1] === true;
+  const [view, setView] = useState(() => {
+    const req = initialTarget?.view;
+    if (!req) return 'menu';
+    if (req === 'quiz') return (initialTarget?.quizMode === 'learn' || initialTarget?.quizMode === 'diagnostic' || quizUnlocked) ? 'quiz' : 'menu';
+    if (sections.some((s) => s.id === req)) return req;
+    return 'menu';
+  });
+  const noteContainerRef = useRef(null);
+  useCliCopyEnhancer(noteContainerRef, view);
+  const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3133');
 
   const completedCount = readState.filter(Boolean).length;
   const progressPercent = Math.round((completedCount / sections.length) * 100);
@@ -929,27 +953,30 @@ export default function IKR3133({ onBackToPortal }) {
   const openSection = (id) => {
     const requested = sections.findIndex((section) => section.id === id);
     if (id === 'quiz') {
-      if (!readState[7]) return;
+      if (!isAdminActive() && !readState[7]) return;
       setView(id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (requested > 0 && !readState[requested - 1]) return;
+    if (!isAdminActive() && requested > 0 && !readState[requested - 1]) return;
     if (requested >= 0) {
       setView(id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const markReadingComplete = (id) => {
+  const markReadingComplete = (id, { advance = false } = {}) => {
     const requested = sections.findIndex((section) => section.id === id);
     if (requested < 0) return;
     const nextReadState = [...readState];
     nextReadState[requested] = true;
     setReadState(nextReadState);
     try { localStorage.setItem('ikr3133-read-state', JSON.stringify(nextReadState)); } catch { /* storan tidak tersedia */ }
-    const nextInLine = sections[requested + 1];
-    if (nextInLine) setView(nextInLine.id);
+    if (advance) {
+      const nextInLine = sections[requested + 1];
+      if (nextInLine) setView(nextInLine.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (view !== 'menu') {
@@ -962,7 +989,18 @@ export default function IKR3133({ onBackToPortal }) {
       'fw-natip': <FwNatIpNotes />,
       'fw-linuxwin': <FwLinuxWinNotes />,
       'fw-deploy': <FwDeployNotes />,
-      quiz: <Quiz />,
+      quiz: (
+        <SmartQuizEngine
+          moduleCode="IKR3133"
+          sets={ikr3133QuizSets}
+          passScore={18}
+          kpLocked={!quizUnlocked}
+          initialMode={initialTarget?.quizMode || 'kp'}
+          initialKpId={initialTarget?.kpId || null}
+          onOpenNote={(secId) => { setView(secId); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onOpenMastery={onOpenMastery}
+        />
+      ),
     }[view];
 
     const showCompleteButton = sections.some((section) => section.id === view);
@@ -989,13 +1027,29 @@ export default function IKR3133({ onBackToPortal }) {
           </div>
         </div>
         <PageHeader title={headerMeta.title} subtitle={headerMeta.subtitle || headerMeta.desc} icon={headerMeta.icon} onBack={backToMenu} accent={headerMeta.accent || 'blue'} />
-        {content}
         {showCompleteButton && (
-          <div className="max-w-6xl mx-auto px-4 py-6">
-            <button onClick={() => markReadingComplete(view)} className="w-full md:w-auto bg-emerald-600 text-white px-6 py-3 rounded-xl font-black hover:bg-emerald-700 transition-colors">
-              <span className="inline-flex items-center gap-2"><CheckCircle size={17} /> Selesai Baca</span>
-            </button>
-          </div>
+          <NoteToolbar
+            moduleCode="IKR3133"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onOpenMastery={onOpenMastery}
+          />
+        )}
+        <div ref={noteContainerRef}>{content}</div>
+        {showCompleteButton && (
+          <NoteBottomNav
+            moduleCode="IKR3133"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            quizUnlocked={quizUnlocked}
+            onMarkComplete={markReadingComplete}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onBackToMenu={backToMenu}
+            onOpenQuiz={() => { setView('quiz'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          />
         )}
         <footer className="max-w-6xl mx-auto px-4 py-8 text-center text-xs text-slate-500">IKR3133 Network Security Essentials - eSL-IKR, ADTEC JTM Kampus Sandakan</footer>
       </div>
@@ -1007,6 +1061,7 @@ export default function IKR3133({ onBackToPortal }) {
       <FwAnimStyles />
       <ModuleMenu title="Modul IKR3133: Network Security Essentials" icon={sections[0].icon} secondaryIcon={sections[1].icon}
         onBack={onBackToPortal} topics={sections} read={readState} onTopic={section => openSection(section.id)} onReset={resetProgress}
+        masterySummary={masterySummary} onOpenMastery={onOpenMastery}
         description={<>Konsep, dasar, peraturan dan konfigurasi firewall rangkaian - dipecahkan kepada 8 bahagian, lengkap dengan kuiz 120 soalan.</>}>
         <ModuleActivities activities={featureCards} quizLocked={!readState[sections.length - 1]} onOpen={openSection} />
       </ModuleMenu>

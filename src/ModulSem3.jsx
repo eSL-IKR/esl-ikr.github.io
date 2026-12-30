@@ -1,9 +1,14 @@
 import ModuleMenu, { ModuleAction } from './ModuleMenu';
-import { createElement, useMemo, useState } from 'react';
+import { createElement, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEnhancerBar';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
+import { isAdminActive } from './mastery/adminMode.js';
 import {
-  Activity, ArrowLeft, ArrowRight, Award, Blocks as BlocksIcon, Bot, BookOpen, Bug, Building2, Cable, CheckCircle, ChevronRight, ClipboardCheck, Cloud, Code,
+  Activity, ArrowLeft, Award, Blocks as BlocksIcon, Bot, BookOpen, Bug, Building2, Cable, CheckCircle, ChevronRight, ClipboardCheck, Cloud, Code,
   DatabaseBackup, Download, Filter, Flame, GitBranch, GraduationCap, Home, KeyRound, Lightbulb, ListChecks, Lock, Network, Plug,
-  Puzzle, Radio, RefreshCw, Router, RotateCcw, Search, Server, ShieldAlert, ShieldCheck, Sparkles, Target, Terminal,
+  Puzzle, Radio, RefreshCw, Router, RotateCcw, Search, Server, Share2, ShieldAlert, ShieldCheck, Table2, Target, Terminal,
   Wifi, Workflow, XCircle,
 } from 'lucide-react';
 
@@ -107,6 +112,10 @@ const HEADING_ICONS = {
   editor: Code, code: Code, ralat: Bug, cari: Search,
   pelayan: Server, server: Server,
   ansible: Workflow, chef: Workflow, puppet: Workflow, automasi: Workflow, automation: Workflow,
+  yaml: Code, json: Code, restconf: Plug, netconf: Plug, netmiko: Terminal,
+  kerahsiaan: Lock, integriti: ShieldCheck, ketersediaan: DatabaseBackup, penafian: ClipboardCheck,
+  iso: ClipboardCheck, pdpa: ShieldCheck, gdpr: ShieldCheck, vpn: Lock, ids: ShieldAlert, ips: ShieldAlert,
+  dmz: Flame, subnetting: Network, cidr: Network, dhcp: Share2, ping: Activity, tracert: Activity,
   fizikal: Building2,
   latihan: GraduationCap, kesedaran: GraduationCap,
   rumusan: ListChecks, kesimpulan: ListChecks,
@@ -123,12 +132,14 @@ function findHeadingIcon(html) {
 }
 
 function SemakKefahaman({ questions }) {
+  const reduced = useReducedMotion();
   const [n, setN] = useState(0);
   const [sel, setSel] = useState(-1);
   const [checked, setChecked] = useState(false);
   const [err, setErr] = useState(false);
   const item = questions[n];
   const correct = checked && sel === item.answer;
+  const fastEase = [0.23, 1, 0.32, 1];
 
   const choose = (i) => { if (correct) return; setSel(i); setChecked(false); setErr(false); };
   const check = () => { if (sel < 0) { setErr(true); return; } setChecked(true); };
@@ -153,18 +164,41 @@ function SemakKefahaman({ questions }) {
         </div>
         <p className="font-bold text-slate-900 mb-4">{item.q}</p>
         <div className="grid gap-2 mb-4" role="group" aria-label="Pilihan jawapan">
-          {item.options.map((opt, i) => (
-            <button key={opt} onClick={() => choose(i)} aria-pressed={sel === i} className={`flex items-center gap-3 text-left border rounded-xl px-4 py-3 min-h-11 text-sm font-semibold transition-colors ${optionClass(i)}`}>
-              <span className="shrink-0 w-6 h-6 rounded-full border border-current flex items-center justify-center text-xs font-black" aria-hidden="true">{String.fromCharCode(65 + i)}</span>
-              <span>{opt}</span>
-            </button>
-          ))}
+          {item.options.map((opt, i) => {
+            const isChosenResult = checked && sel === i;
+            const anim = reduced || !isChosenResult
+              ? undefined
+              : i === item.answer
+                ? { scale: [1, 1.025, 1] }
+                : { x: [0, -6, 6, -3, 3, 0] };
+            return (
+              <motion.button
+                key={opt}
+                type="button"
+                onClick={() => choose(i)}
+                aria-pressed={sel === i}
+                whileTap={reduced ? undefined : { scale: 0.99 }}
+                animate={anim}
+                transition={{ duration: 0.3, ease: fastEase }}
+                className={`flex items-center gap-3 text-left border rounded-xl px-4 py-3 min-h-11 text-sm font-semibold transition-colors ${optionClass(i)}`}
+              >
+                <span className="shrink-0 w-6 h-6 rounded-full border border-current flex items-center justify-center text-xs font-black" aria-hidden="true">{String.fromCharCode(65 + i)}</span>
+                <span>{opt}</span>
+              </motion.button>
+            );
+          })}
         </div>
         {err && <p className="text-sm font-bold text-rose-600 mb-3" role="alert">Pilih satu jawapan dahulu.</p>}
         {checked && (
-          <p className={`text-sm font-bold mb-3 ${correct ? 'text-emerald-700' : 'text-rose-700'}`} role="status">
-            {correct ? 'Betul. Teruskan ke bahagian seterusnya.' : 'Belum tepat. Baca semula nota di atas, kemudian cuba lagi.'}
-          </p>
+          <motion.p
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: fastEase }}
+            className={`text-sm font-bold mb-3 ${correct ? 'text-emerald-700' : 'text-rose-700'}`}
+            role="status"
+          >
+            {correct ? 'Betul! Teruskan ke bahagian seterusnya.' : 'Belum tepat. Baca semula nota di atas, kemudian cuba lagi.'}
+          </motion.p>
         )}
         <div className="flex flex-wrap gap-3">
           {!correct && <button onClick={check} className="bg-slate-900 text-white px-5 py-2.5 min-h-11 rounded-xl font-black text-sm hover:bg-slate-700 transition-colors">Semak jawapan</button>}
@@ -203,22 +237,49 @@ function PageHeader({ title, subtitle, icon: Icon, onBack, accent }) {
   );
 }
 
-const proseCls = '[&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.85em] [&_code]:text-slate-800 [&_b]:text-slate-900';
+const proseCls = '[&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.85em] [&_code]:text-slate-800 [&_b]:font-extrabold';
 
 /* Papar senarai blok kandungan: p, ul, table, code, h (tajuk kecil), cap (kapsyen jadual/rajah) */
-function Blocks({ blocks, theme }) {
+function Blocks({ blocks, theme, cardBullets = false }) {
   return (
     <div className="space-y-4">
       {blocks.map((block, i) => {
-        if (block.t === 'h') return <Html key={i} as="h4" html={block.html} className={`pt-2 font-black text-slate-900 text-base md:text-lg border-l-4 pl-3 ${theme.rule}`} />;
+        if (block.t === 'h') {
+          return (
+            <div key={i} className={`pt-3 flex items-start gap-2.5 border-l-4 pl-3 ${theme.rule}`}>
+              <span className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
+                <HeadingIcon html={block.html} className={`${theme.textStrong} !w-4 !h-4`} />
+              </span>
+              <Html as="h4" html={block.html} className="font-black text-slate-900 text-base md:text-lg leading-snug" />
+            </div>
+          );
+        }
         if (block.t === 'p') return <Html key={i} as="p" html={block.html} className={`text-sm md:text-base text-slate-700 leading-relaxed ${proseCls}`} />;
         if (block.t === 'cap') return <Html key={i} as="p" html={block.html} className="text-xs font-bold text-slate-500 italic" />;
         if (block.t === 'ul') {
+          if (cardBullets) {
+            return (
+              <ul key={i} className={`grid grid-cols-1 md:grid-cols-2 gap-3 text-sm md:text-base text-slate-700 leading-relaxed ${proseCls}`}>
+                {block.items.map((item, j) => {
+                  const Matched = findHeadingIcon(item);
+                  const ItemIcon = Matched === BookOpen ? CheckCircle : Matched;
+                  return (
+                    <li key={j} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 shadow-sm">
+                      <span className="w-8 h-8 rounded-lg bg-indigo-500/12 border border-indigo-400/25 flex items-center justify-center shrink-0 mt-0.5">
+                        {createElement(ItemIcon, { size: 16, className: theme.textStrong, 'aria-hidden': 'true' })}
+                      </span>
+                      <Html html={item} className="min-w-0 flex-1" />
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          }
           return (
             <ul key={i} className={`space-y-2.5 text-sm md:text-base text-slate-700 leading-relaxed ${proseCls}`}>
               {block.items.map((item, j) => (
-                <li key={j} className="flex gap-3">
-                  <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${theme.bar}`} aria-hidden="true" />
+                <li key={j} className="flex gap-2.5">
+                  <CheckCircle size={17} className={`${theme.textStrong} shrink-0 mt-1`} aria-hidden="true" />
                   <Html html={item} className="min-w-0" />
                 </li>
               ))}
@@ -228,6 +289,10 @@ function Blocks({ blocks, theme }) {
         if (block.t === 'table') {
           return (
             <div key={i} className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
+              <div className="flex items-center gap-2 px-4 py-2 border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+                <Table2 size={14} className={theme.textStrong} aria-hidden="true" />
+                <span>Jadual Perbandingan</span>
+              </div>
               <table className="w-full text-sm">
                 <thead><tr className={theme.tableHead}>{block.head.map((h, k) => <Html key={k} as="th" html={h} className="text-left font-black p-3 md:p-4" />)}</tr></thead>
                 <tbody>
@@ -252,20 +317,34 @@ function Blocks({ blocks, theme }) {
 function QuickNote({ q, theme, showTitle }) {
   return (
     <div className="space-y-4">
-      {showTitle && <h3 className="font-black text-slate-900 text-lg">{q.title}</h3>}
+      {showTitle && (
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+            <HeadingIcon html={q.title} className={theme.textStrong} />
+          </span>
+          <div>
+            <h3 className="font-black text-slate-900 text-lg leading-tight">{q.title}</h3>
+            {q.sub && <p className="text-xs font-semibold text-slate-500 mt-0.5">{q.sub}</p>}
+          </div>
+        </div>
+      )}
       {q.easy && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex gap-3">
-          <Sparkles size={20} className="text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <Lightbulb size={19} aria-hidden="true" />
+          </span>
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-amber-700 mb-1">Faham Mudah</p>
             <Html as="p" html={q.easy} className="text-sm md:text-base text-amber-900 leading-relaxed" />
           </div>
         </div>
       )}
-      <Blocks blocks={q.blocks} theme={theme} />
+      <Blocks blocks={q.blocks} theme={theme} cardBullets />
       {q.sum && (
         <div className="rounded-2xl bg-slate-950 text-white p-4 md:p-5 flex gap-3">
-          <ListChecks size={20} className={`${theme.code} shrink-0 mt-0.5`} aria-hidden="true" />
+          <span className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <ListChecks size={19} className={theme.code} aria-hidden="true" />
+          </span>
           <div>
             <p className={`text-xs font-black uppercase tracking-wide ${theme.code} mb-1`}>Ringkasan</p>
             <Html as="p" html={q.sum} className="text-sm text-slate-100 leading-relaxed" />
@@ -277,37 +356,33 @@ function QuickNote({ q, theme, showTitle }) {
 }
 
 function NoteBody({ note, theme }) {
-  const full = note.full || [];
   const quick = note.quick || [];
-  return (
-    <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-      {quick.length > 0 && (
-        <section className="s3-reveal rounded-3xl border border-slate-200 bg-white p-5 md:p-7 shadow-sm">
-          <p className={`text-xs font-black tracking-[.2em] ${theme.text} mb-1`}>RUMUSAN PANTAS</p>
-          <h2 className="text-xl md:text-2xl font-black text-slate-900 mb-5">Faham dahulu intipati, kemudian baca nota lengkap</h2>
-          <div className="space-y-8 divide-y divide-slate-100 [&>div:not(:first-child)]:pt-8">
-            {quick.map((q, i) => <QuickNote key={i} q={q} theme={theme} showTitle={quick.length > 1} />)}
-          </div>
-        </section>
-      )}
+  if (quick.length === 0) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-8">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 shadow-sm">
+          Ringkasan visual sedang dikemas kini. Muat turun PDF Kertas Penerangan di bawah buat masa ini.
+        </div>
+      </div>
+    );
+  }
 
-      {full.length > 0 && (
-        <section>
-          <p className={`text-xs font-black tracking-[.2em] ${theme.text}`}>NOTA LENGKAP</p>
-          <h2 className="text-xl md:text-2xl font-black text-slate-900 mt-1 mb-4">Kertas Penerangan</h2>
-          <article className="rounded-3xl border border-slate-200 bg-white p-5 md:p-8 shadow-sm space-y-8">
-            {full.map((sec, i) => (
-              <div key={i} className={i > 0 ? 'pt-8 border-t border-slate-100' : ''}>
-                <div className={`mb-4 flex items-start gap-3 border-l-4 pl-3 ${theme.rule}`}>
-                  <HeadingIcon html={sec.h} className={`${theme.textStrong} shrink-0 mt-0.5`} />
-                  <Html as="h3" html={sec.h === 'TUJUAN' ? 'Tujuan' : sec.h} className="font-black text-slate-900 text-lg md:text-xl" />
-                </div>
-                <Blocks blocks={sec.blocks} theme={theme} />
-              </div>
-            ))}
-          </article>
-        </section>
-      )}
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+      <section className="s3-reveal rounded-3xl border border-slate-200 bg-white p-5 md:p-7 shadow-sm">
+        <h2 className="text-xl md:text-2xl font-black text-slate-900 mb-5 flex items-center gap-2.5 text-balance">
+          <span className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 inline-flex items-center justify-center shrink-0">
+            <Lightbulb size={19} aria-hidden="true" />
+          </span>
+          <span>Nota Ringkasan Visual</span>
+        </h2>
+        <div className="space-y-8 divide-y divide-slate-100 [&>div:not(:first-child)]:pt-8">
+          {quick.map((q, i) => <QuickNote key={i} q={q} theme={theme} showTitle />)}
+        </div>
+        <p className="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-500">
+          Perlukan teks penuh dan rajah asal? Tekan butang <b>Muat Turun Nota PDF Penuh</b> di bawah.
+        </p>
+      </section>
     </div>
   );
 }
@@ -439,10 +514,11 @@ function Quiz({ sets, theme }) {
 /**
  * config: { code, name, tagline, theme: 'red'|'cyan'|'violet', heroIcon, sectionIcons[], palette[3], notes[], quiz[] }
  */
-export default function ModulSem3({ config, onBackToPortal }) {
+export default function ModulSem3({ config, onBackToPortal, initialTarget = null, onOpenMastery }) {
   const { code, name, tagline, theme: themeKey, heroIcon: HeroIcon, sectionIcons, palette, notes, quiz } = config;
   const theme = themes[themeKey];
   const storageKey = `${code.toLowerCase()}-read-state`;
+  const noteContainerRef = useRef(null);
 
   const sections = useMemo(() => notes.map((n, i) => ({
     id: `n${i + 1}`, title: `KP ${i + 1}: ${n.title}`, desc: n.sub, icon: sectionIcons[i % sectionIcons.length], accent: palette[i % palette.length],
@@ -452,11 +528,10 @@ export default function ModulSem3({ config, onBackToPortal }) {
     id: `kp${kp.kp}`,
     code: `KP ${kp.kp}/${quiz.length}`,
     title: kp.title,
-    questions: kp.questions.map((q) => ({ difficulty: q.level, question: q.q, correct: q.options[q.answer], options: q.options })),
+    questions: kp.questions.map((q) => ({ id: q.id, difficulty: q.level, question: q.q, correct: q.options[q.answer], options: q.options })),
   })), [quiz]);
 
   const empty = () => sections.map(() => false);
-  const [view, setView] = useState('menu');
   const [readState, setReadState] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -464,6 +539,16 @@ export default function ModulSem3({ config, onBackToPortal }) {
     } catch { /* guna lalai */ }
     return empty();
   });
+  const quizUnlocked = readState[sections.length - 1] === true;
+  const [view, setView] = useState(() => {
+    const req = initialTarget?.view;
+    if (!req) return 'menu';
+    if (req === 'quiz') return (initialTarget?.quizMode === 'learn' || initialTarget?.quizMode === 'diagnostic' || quizUnlocked) ? 'quiz' : 'menu';
+    if (sections.some((s) => s.id === req)) return req;
+    return 'menu';
+  });
+  useCliCopyEnhancer(noteContainerRef, view);
+  const masterySummary = computeModuleMastery(loadMasteryStore(), code);
 
   const save = (next) => {
     setReadState(next);
@@ -472,34 +557,27 @@ export default function ModulSem3({ config, onBackToPortal }) {
 
   const completedCount = readState.filter(Boolean).length;
   const progressPercent = Math.round((completedCount / sections.length) * 100);
-  const quizUnlocked = readState[sections.length - 1] === true;
   const goTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   const backToMenu = () => { setView('menu'); goTop(); };
 
   const openSection = (id) => {
-    if (id === 'quiz') { if (!quizUnlocked) return; setView('quiz'); goTop(); return; }
+    if (id === 'quiz') { if (!quizUnlocked && !isAdminActive()) return; setView('quiz'); goTop(); return; }
     const idx = sections.findIndex((s) => s.id === id);
-    if (idx < 0 || (idx > 0 && !readState[idx - 1])) return;
+    if (idx < 0 || (!isAdminActive() && idx > 0 && !readState[idx - 1])) return;
     setView(id); goTop();
   };
 
-  const markReadingComplete = (id) => {
+  const markReadingComplete = (id, { advance = false } = {}) => {
     const idx = sections.findIndex((s) => s.id === id);
     if (idx < 0) return;
     const next = [...readState];
     next[idx] = true;
     save(next);
-    const nextSection = sections[idx + 1];
-    setView(nextSection ? nextSection.id : 'menu');
-    goTop();
-  };
-
-  const toggleRead = (id) => {
-    const idx = sections.findIndex((s) => s.id === id);
-    if (idx < 0) return;
-    const next = [...readState];
-    next[idx] = !next[idx];
-    save(next);
+    if (advance) {
+      const nextSection = sections[idx + 1];
+      setView(nextSection ? nextSection.id : 'menu');
+      goTop();
+    }
   };
 
   const goToSection = (id) => { setView(id); goTop(); };
@@ -528,44 +606,45 @@ export default function ModulSem3({ config, onBackToPortal }) {
           </div>
         </div>
         <PageHeader title={meta.title} subtitle={meta.desc} icon={meta.icon} onBack={backToMenu} accent={meta.accent} />
-        {idx >= 0 ? <NoteBody key={view} note={notes[idx]} theme={theme} /> : <Quiz sets={quizSets} theme={theme} />}
-        {idx >= 0 && quiz[idx] && <SemakKefahaman key={view} questions={quiz[idx].questions} />}
-        {idx >= 0 && (() => {
-          const isRead = readState[idx] === true;
-          const prev = sections[idx - 1];
-          const nextSec = sections[idx + 1];
-          const canNext = isRead && (nextSec || quizUnlocked);
-          const nextLabel = nextSec ? 'Seterusnya' : 'Ke Kuiz';
-          const goNext = () => { if (nextSec) goToSection(nextSec.id); else if (quizUnlocked) { setView('quiz'); goTop(); } };
-          return (
-            <div className="max-w-6xl mx-auto px-4 pb-8">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  {isRead ? (
-                    <>
-                      <span className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-4 py-2.5 min-h-11 rounded-xl font-black text-sm"><CheckCircle size={17} aria-hidden="true" /> Sudah Dibaca</span>
-                      <button onClick={() => toggleRead(view)} className="text-xs font-bold text-slate-500 hover:text-slate-800 underline underline-offset-4 min-h-11 px-2">Batal tanda baca</button>
-                    </>
-                  ) : (
-                    <button onClick={() => markReadingComplete(view)} className="w-full sm:w-auto bg-emerald-600 text-white px-6 py-3 min-h-11 rounded-xl font-black hover:bg-emerald-700 transition-colors">
-                      <span className="inline-flex items-center gap-2"><CheckCircle size={17} aria-hidden="true" /> Selesai Baca</span>
-                    </button>
-                  )}
-                  <span className="text-xs font-bold text-slate-400 sm:ml-auto">Bahagian {idx + 1} / {sections.length}</span>
-                </div>
-                <div className="flex items-stretch justify-between gap-3">
-                  <button onClick={() => (prev ? goToSection(prev.id) : backToMenu())} className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-5 py-3 min-h-11 rounded-xl font-black text-sm transition-colors">
-                    <ArrowLeft size={17} aria-hidden="true" /> {prev ? 'Sebelumnya' : 'Senarai Bahagian'}
-                  </button>
-                  <button onClick={goNext} disabled={!canNext} className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-700 text-white px-5 py-3 min-h-11 rounded-xl font-black text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-                    {nextLabel} <ArrowRight size={17} aria-hidden="true" />
-                  </button>
-                </div>
-                {!isRead && <p className="text-xs text-slate-500 -mt-1">Tekan "Selesai Baca" untuk membuka bahagian seterusnya.</p>}
-              </div>
-            </div>
-          );
-        })()}
+        {idx >= 0 && (
+          <NoteToolbar
+            moduleCode={code}
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            onSelectSection={goToSection}
+            onOpenMastery={onOpenMastery}
+          />
+        )}
+        <div ref={noteContainerRef}>
+          {idx >= 0 ? (
+            <NoteBody key={view} note={notes[idx]} theme={theme} />
+          ) : (
+            <SmartQuizEngine
+              moduleCode={code}
+              sets={quizSets}
+              passScore={Math.ceil(quizSets[0].questions.length * 0.6)}
+              kpLocked={!quizUnlocked}
+              initialMode={initialTarget?.quizMode || 'kp'}
+              initialKpId={initialTarget?.kpId || null}
+              onOpenNote={(secId) => { setView(secId); goTop(); }}
+              onOpenMastery={onOpenMastery}
+            />
+          )}
+        </div>
+        {idx >= 0 && (
+          <NoteBottomNav
+            moduleCode={code}
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            quizUnlocked={quizUnlocked}
+            onMarkComplete={markReadingComplete}
+            onSelectSection={goToSection}
+            onBackToMenu={backToMenu}
+            onOpenQuiz={() => { setView('quiz'); goTop(); }}
+          />
+        )}
         {footer}
       </div>
     );
@@ -576,6 +655,7 @@ export default function ModulSem3({ config, onBackToPortal }) {
       <AnimStyles />
       <ModuleMenu title={`Modul ${code}: ${name}`} icon={HeroIcon} secondaryIcon={sections[1].icon}
         onBack={onBackToPortal} topics={sections} read={readState} onTopic={section => openSection(section.id)} onReset={() => save(empty())}
+        masterySummary={masterySummary} onOpenMastery={onOpenMastery}
         description={<>{tagline} Dipecahkan kepada {sections.length} bahagian, lengkap dengan kuiz {quizSets.length * 20} soalan.</>}>
         <ModuleAction icon={Award} title="Kuiz Penilaian"
           description={`${quizSets.length * 20} soalan (${quizSets.length} KP × 20 soalan). Selesaikan semua nota untuk membuka kuiz.`}

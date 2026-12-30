@@ -1,6 +1,11 @@
 import ModuleMenu, { ModuleActivities } from './ModuleMenu';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { kpQuizSets } from './IKR3033QuizData.js';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEnhancerBar';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
+import { isAdminActive } from './mastery/adminMode.js';
+import FiberAnatomyLab from './components/FiberAnatomyLab';
 import {
   Activity,
   AlertTriangle,
@@ -46,7 +51,6 @@ import {
   Shield,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Split,
   TestTube,
   TrendingDown,
@@ -349,8 +353,13 @@ function PageHeader({ title, subtitle, icon: Icon, onBack, accent = 'blue' }) {
 
 function InfoCard({ title, children, icon: Icon = CircleDot }) {
   return (
-    <article className="fiber-card fiber-reveal bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm">
-      <h3 className="font-black text-slate-900 text-lg flex items-center gap-2 mb-3"><Icon size={20} className="fiber-card-icon text-cyan-600" /> {title}</h3>
+    <article className="fiber-card fiber-reveal bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-cyan-300 hover:shadow-md">
+      <h3 className="font-black text-slate-900 text-lg flex items-center gap-3 mb-3.5">
+        <span className="w-10 h-10 rounded-xl bg-cyan-100 text-cyan-600 flex items-center justify-center shrink-0">
+          <Icon size={20} className="fiber-card-icon" aria-hidden="true" />
+        </span>
+        <span>{title}</span>
+      </h3>
       <div className="text-sm md:text-base text-slate-600 leading-relaxed">{children}</div>
     </article>
   );
@@ -419,7 +428,7 @@ function NotaPenting({ children }) {
 function TahukahAnda({ children }) {
   return (
     <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-5 flex gap-3">
-      <Sparkles size={22} className="text-cyan-600 shrink-0 mt-0.5" />
+      <Lightbulb size={22} className="text-cyan-600 shrink-0 mt-0.5" aria-hidden="true" />
       <div>
         <p className="text-xs font-black uppercase tracking-wide text-cyan-700 mb-1">Tahukah Anda?</p>
         <div className="text-sm text-cyan-900 leading-relaxed">{children}</div>
@@ -536,34 +545,42 @@ function BasicNotes() {
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       {/* 1-3: Maksud, medium cahaya, bahan halus */}
-      <div className="grid lg:grid-cols-[1.1fr_.9fr] gap-6">
+      <div className="grid lg:grid-cols-[1.02fr_.98fr] gap-6 items-start">
         <InfoCard title="Apakah itu Fiber Optik / Gentian Optik?" icon={Lightbulb}>
-          <p>Fiber optik (atau <b>gentian optik</b>) merupakan sejenis teknologi penghantaran data yang menggunakan <b>cahaya</b> sebagai medium untuk menghantar isyarat, melalui gentian <b>kaca atau plastik yang sangat halus</b>. Ia berfungsi sebagai saluran penghantaran data berkelajuan tinggi dan sering digunakan dalam sistem komunikasi moden seperti internet, telefon, dan televisyen kabel.</p>
-          <p className="mt-3">Gentian optik boleh digambarkan sebagai satu jalur yang nipis serta halus di mana ia membenarkan cahaya melaluinya - ia juga sering dirujuk sebagai <b>&ldquo;circular light pipe&rdquo;</b> (paip cahaya berbentuk bulat). Seperti mana batang paip berfungsi membawa air dari satu tempat ke tempat lain, begitu jugalah talian atau kabel fiber optik membawa cahaya yang mengandungi maklumat.</p>
-          <p className="mt-3">Dengan kabel fiber optik, seluruh dunia kini dapat dihubungkan sama ada untuk komunikasi suara (panggilan telefon), penggunaan internet, atau pertukaran emel dalam masa beberapa saat sahaja.</p>
-        </InfoCard>
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 rounded-xl border p-3.5" style={{ backgroundColor: 'rgba(14, 165, 233, 0.08)', borderColor: 'rgba(56, 189, 248, 0.28)' }}>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(56, 189, 248, 0.18)', color: '#38bdf8' }} aria-hidden="true">
+                <Zap size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="font-black text-sm text-slate-900">Medium Cahaya Berkelajuan Tinggi</p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">Menghantar data sebagai denyutan cahaya melalui gentian kaca atau plastik halus untuk internet, telefon dan TV kabel.</p>
+              </div>
+            </div>
 
-        <div className="bg-slate-950 text-white rounded-2xl p-6 shadow-lg overflow-hidden relative">
-          <div className="absolute -right-14 -top-14 w-40 h-40 bg-cyan-500/20 rounded-full blur-2xl fiber-anim-glow" />
-          <p className="text-xs uppercase tracking-[.2em] text-cyan-300 font-black">Anatomi kabel</p>
-          <h3 className="text-xl font-black mt-2">Lapisan Gentian Optik</h3>
-          <div className="mt-6 flex justify-center">
-            <div className="w-52 h-52 rounded-full bg-slate-700 flex items-center justify-center shadow-2xl">
-              <div className="w-40 h-40 rounded-full bg-amber-400 flex items-center justify-center">
-                <div className="w-28 h-28 rounded-full bg-cyan-200 flex items-center justify-center">
-                  <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-blue-800 text-xs font-black">CORE</div>
-                </div>
+            <div className="flex items-start gap-3 rounded-xl border p-3.5" style={{ backgroundColor: 'rgba(139, 92, 246, 0.08)', borderColor: 'rgba(167, 139, 250, 0.28)' }}>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(167, 139, 250, 0.18)', color: '#a78bfa' }} aria-hidden="true">
+                <Layers size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="font-black text-sm text-slate-900">Konsep &ldquo;Circular Light Pipe&rdquo;</p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">Bertindak seperti paip bulat yang membawa cahaya bermaklumat dari satu titik ke titik lain tanpa gangguan elektrik.</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-xl border p-3.5" style={{ backgroundColor: 'rgba(16, 185, 129, 0.08)', borderColor: 'rgba(52, 211, 153, 0.28)' }}>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(52, 211, 153, 0.18)', color: '#34d399' }} aria-hidden="true">
+                <Globe size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="font-black text-sm text-slate-900">Liputan Global Pantas</p>
+                <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">Menghubungkan suara, internet dan data merentasi jarak jauh dalam masa beberapa saat dengan kehilangan isyarat sangat rendah.</p>
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 mt-6 text-xs">
-            <span className="bg-white/10 p-2 rounded-lg">Core - laluan cahaya</span>
-            <span className="bg-white/10 p-2 rounded-lg">Cladding - pantulan dalaman</span>
-            <span className="bg-white/10 p-2 rounded-lg">Coating/buffer - perlindungan</span>
-            <span className="bg-white/10 p-2 rounded-lg">Jacket - lapisan luar</span>
-          </div>
-          <p className="mt-4 text-[11px] text-cyan-100/80">Gentian optik <b>tidak</b> membawa isyarat elektrik - ia membawa isyarat cahaya yang mewakili maklumat yang sama.</p>
-        </div>
+        </InfoCard>
+
+        <FiberAnatomyLab compact />
       </div>
 
       {/* 4: Proses asas penghantaran isyarat */}
@@ -718,13 +735,13 @@ function StructureNotes() {
       {/* Rajah potongan rentas */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-8 shadow-sm">
         <h3 className="font-black text-slate-900 text-lg mb-1 flex items-center gap-2"><Crosshair size={20} className="text-cyan-600" /> Rajah Potongan Rentas Kabel Fiber Optik</h3>
-        <p className="text-sm text-slate-500 mb-6">Infografik: Struktur Fiber dari Dalam ke Luar 🟢</p>
+        <p className="text-sm text-slate-500 mb-6">Infografik: Struktur Fiber dari Dalam ke Luar</p>
         <div className="flex flex-col lg:flex-row items-center gap-8">
           <div className="relative w-56 h-56 shrink-0 flex items-center justify-center">
             {[...layers].reverse().map((layer) => (
               <div key={layer.key} className={`absolute rounded-full ${layer.color} ${layer.size} flex items-center justify-center`} />
             ))}
-            <span className="relative z-10 text-[10px] font-black text-cyan-900 bg-white/70 rounded-full px-2 py-1">💡 CORE</span>
+            <span className="relative z-10 text-[10px] font-black text-cyan-900 bg-white/70 rounded-full px-2 py-1">CORE</span>
           </div>
           <div className="flex-1 w-full space-y-2">
             {layers.map((layer, i) => (
@@ -739,9 +756,9 @@ function StructureNotes() {
       </div>
 
       {/* a. Core */}
-      <InfoCard title="a. Teras (Core)" icon={Sparkles}>
+      <InfoCard title="a. Teras (Core)" icon={Lightbulb}>
         <div className="grid sm:grid-cols-3 gap-3 text-sm">
-          <div className="rounded-xl bg-cyan-50 border border-cyan-200 p-3"><b className="text-cyan-800">Fungsi</b><p className="mt-1">Laluan utama untuk penghantaran cahaya 💡.</p></div>
+          <div className="rounded-xl bg-cyan-50 border border-cyan-200 p-3"><b className="text-cyan-800">Fungsi</b><p className="mt-1">Laluan utama untuk penghantaran cahaya.</p></div>
           <div className="rounded-xl bg-cyan-50 border border-cyan-200 p-3"><b className="text-cyan-800">Bahan</b><p className="mt-1">Kaca (silika tulen) atau plastik khas berindeks biasan tinggi.</p></div>
           <div className="rounded-xl bg-cyan-50 border border-cyan-200 p-3"><b className="text-cyan-800">Saiz diameter</b><p className="mt-1">8-10 µm (single-mode); 50 atau 62.5 µm (multi-mode).</p></div>
         </div>
@@ -759,7 +776,7 @@ function StructureNotes() {
       {/* c & d Coating/Buffer */}
       <div className="grid md:grid-cols-2 gap-6">
         <InfoCard title="c. Primary Coating / Buffer Coating" icon={Shield}>
-          <p><b>Fungsi:</b> 🛡️ Melindungi gentian daripada kelembapan, tekanan mekanikal, dan mikro-lenturan (micro-bending).</p>
+          <p><b>Fungsi:</b> Melindungi gentian daripada kelembapan, tekanan mekanikal, dan mikro-lenturan (micro-bending).</p>
           <p className="mt-2"><b>Bahan:</b> Polimer lembut seperti acrylate atau silikon.</p>
           <p className="mt-2"><b>Saiz:</b> Sekitar 250 µm keseluruhan.</p>
         </InfoCard>
@@ -838,17 +855,31 @@ function TransmissionNotes() {
       {/* Rajah Singlemode */}
       <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 md:p-6">
         <h4 className="font-black text-blue-900 flex items-center gap-2 mb-1"><Radio size={19} /> Rajah: Gentian Mod Tunggal (Single-Mode)</h4>
-        <p className="text-xs text-blue-700 mb-4">💡 Sumber cahaya: Laser &nbsp;•&nbsp; Teras sempit (~9 µm)</p>
-        <div className="bg-white rounded-xl border border-blue-200 p-6 flex items-center gap-3 overflow-x-auto">
-          <Flashlight size={22} className="text-blue-600 shrink-0" />
-          <div className="relative flex-1 h-8 bg-blue-100 rounded-full min-w-[220px]">
+        <p className="text-xs text-blue-700 mb-4">Sumber cahaya: Laser &nbsp;•&nbsp; Teras sempit (~9 µm)</p>
+        <div
+          className="rounded-xl border p-5 flex items-center gap-3 overflow-x-auto"
+          style={{ backgroundColor: '#0b162c', borderColor: 'rgba(56, 189, 248, 0.45)' }}
+        >
+          <Flashlight size={22} className="shrink-0" style={{ color: '#38bdf8' }} aria-hidden="true" />
+          <div
+            className="relative flex-1 h-9 rounded-full min-w-[220px] border overflow-hidden"
+            style={{ backgroundColor: '#0f2342', borderColor: '#38bdf8' }}
+          >
             <div className="absolute inset-y-0 left-0 w-full flex items-center">
-              <div className="w-2.5 h-2.5 rounded-full bg-blue-600 fiber-anim-flow" style={{ marginLeft: '4%' }} />
+              <div
+                className="w-3 h-3 rounded-full fiber-anim-flow"
+                style={{ marginLeft: '4%', backgroundColor: '#38bdf8', boxShadow: '0 0 10px #38bdf8' }}
+              />
             </div>
-            <div className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-blue-500">satu laluan cahaya lurus</div>
+            <div
+              className="absolute inset-0 flex items-center justify-center text-[11px] font-black tracking-wide"
+              style={{ color: '#e0f2fe' }}
+            >
+              Satu laluan cahaya lurus
+            </div>
           </div>
-          <ArrowLeftRight size={18} className="text-blue-400 shrink-0" />
-          <Eye size={22} className="text-blue-600 shrink-0" />
+          <ArrowLeftRight size={18} className="shrink-0" style={{ color: '#7dd3fc' }} aria-hidden="true" />
+          <Eye size={22} className="shrink-0" style={{ color: '#38bdf8' }} aria-hidden="true" />
         </div>
         <p className="text-xs text-blue-800 mt-3">Cahaya bergerak dalam <b>satu laluan lurus</b> - tiada pantulan berulang &rarr; kelajuan tinggi, jarak jauh (hingga &gt;100 km), jalur lebar sangat tinggi, kurang penyebaran isyarat (dispersion), namun kos peralatan lebih tinggi.</p>
       </div>
@@ -856,17 +887,37 @@ function TransmissionNotes() {
       {/* Rajah Multimode */}
       <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5 md:p-6">
         <h4 className="font-black text-orange-900 flex items-center gap-2 mb-1"><Activity size={19} /> Rajah: Gentian Pelbagai Mod (Multi-Mode)</h4>
-        <p className="text-xs text-orange-700 mb-4">💡 Sumber cahaya: LED / VCSEL &nbsp;•&nbsp; Teras lebih lebar (50 µm / 62.5 µm)</p>
-        <div className="bg-white rounded-xl border border-orange-200 p-6 flex items-center gap-3 overflow-x-auto">
-          <Flashlight size={22} className="text-orange-600 shrink-0" />
-          <div className="relative flex-1 h-14 bg-orange-100 rounded-full min-w-[220px] overflow-hidden">
-            <div className="absolute top-1.5 left-0 w-2.5 h-2.5 rounded-full bg-orange-600 fiber-anim-flow" />
-            <div className="absolute top-1/2 -translate-y-1/2 left-0 w-2.5 h-2.5 rounded-full bg-orange-600 fiber-anim-flow-delay" />
-            <div className="absolute bottom-1.5 left-0 w-2.5 h-2.5 rounded-full bg-orange-600 fiber-anim-flow-delay2" />
-            <div className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-orange-500">pelbagai laluan pantulan</div>
+        <p className="text-xs text-orange-700 mb-4">Sumber cahaya: LED / VCSEL &nbsp;•&nbsp; Teras lebih lebar (50 µm / 62.5 µm)</p>
+        <div
+          className="rounded-xl border p-5 flex items-center gap-3 overflow-x-auto"
+          style={{ backgroundColor: '#1f130a', borderColor: 'rgba(251, 146, 60, 0.45)' }}
+        >
+          <Flashlight size={22} className="shrink-0" style={{ color: '#fb923c' }} aria-hidden="true" />
+          <div
+            className="relative flex-1 h-14 rounded-full min-w-[220px] border overflow-hidden"
+            style={{ backgroundColor: '#2a180a', borderColor: '#fb923c' }}
+          >
+            <div
+              className="absolute top-1.5 left-0 w-2.5 h-2.5 rounded-full fiber-anim-flow"
+              style={{ backgroundColor: '#fb923c', boxShadow: '0 0 8px #fb923c' }}
+            />
+            <div
+              className="absolute top-1/2 -translate-y-1/2 left-0 w-2.5 h-2.5 rounded-full fiber-anim-flow-delay"
+              style={{ backgroundColor: '#fbbf24', boxShadow: '0 0 8px #fbbf24' }}
+            />
+            <div
+              className="absolute bottom-1.5 left-0 w-2.5 h-2.5 rounded-full fiber-anim-flow-delay2"
+              style={{ backgroundColor: '#fb923c', boxShadow: '0 0 8px #fb923c' }}
+            />
+            <div
+              className="absolute inset-0 flex items-center justify-center text-[11px] font-black tracking-wide"
+              style={{ color: '#ffedd5' }}
+            >
+              Pelbagai laluan pantulan
+            </div>
           </div>
-          <ArrowLeftRight size={18} className="text-orange-400 shrink-0" />
-          <Eye size={22} className="text-orange-600 shrink-0" />
+          <ArrowLeftRight size={18} className="shrink-0" style={{ color: '#fdba74' }} aria-hidden="true" />
+          <Eye size={22} className="shrink-0" style={{ color: '#fb923c' }} aria-hidden="true" />
         </div>
         <p className="text-xs text-orange-800 mt-3">Cahaya bergerak dalam <b>pelbagai laluan pantulan</b> dalam teras &rarr; mudah terjejas oleh penyebaran isyarat, sesuai untuk jarak pendek (biasanya &lt;2 km / &lt;550 m), tetapi kos kabel &amp; peralatan lebih rendah dan lebih mudah untuk penjajaran.</p>
       </div>
@@ -883,8 +934,11 @@ function TransmissionNotes() {
       </InfoCard>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6 shadow-sm">
-        <h4 className="font-black text-slate-900 mb-4">Bagaimana Cahaya Dihantar? ↔️</h4>
-        <FlowHorizontal steps={['💡 Sumber Cahaya', 'Core', 'Total Internal Reflection', 'Penerima (Photodiode)']} />
+        <h4 className="font-black text-slate-900 mb-4 flex items-center gap-2">
+          <span>Bagaimana Cahaya Dihantar?</span>
+          <ArrowLeftRight size={18} className="text-cyan-600 shrink-0" aria-hidden="true" />
+        </h4>
+        <FlowHorizontal steps={['Sumber Cahaya', 'Core', 'Total Internal Reflection', 'Penerima (Photodiode)']} />
       </div>
 
       <TahukahAnda>
@@ -893,15 +947,15 @@ function TransmissionNotes() {
 
       {/* Perbandingan */}
       <div>
-        <h3 className="font-black text-slate-900 text-lg mb-4">C. Kad Perbandingan: Singlemode ⚡ vs Multimode ⚡</h3>
+        <h3 className="font-black text-slate-900 text-lg mb-4">C. Kad Perbandingan: Singlemode vs Multimode</h3>
         <CompareCards
           left={{
-            title: 'Single-Mode Fiber ⚡',
+            title: 'Single-Mode Fiber',
             tone: 'cyan',
             points: ['Teras: Sempit (~9 µm)', 'Sumber cahaya: Laser', 'Penghantaran: Lurus, satu laluan', 'Jarak jauh (hingga >100 km)', 'Jalur lebar sangat tinggi', 'Kurang penyebaran isyarat (dispersion)', 'Kos peralatan lebih tinggi'],
           }}
           right={{
-            title: 'Multi-Mode Fiber ⚡',
+            title: 'Multi-Mode Fiber',
             tone: 'amber',
             points: ['Teras: Lebih lebar (50 µm / 62.5 µm)', 'Sumber cahaya: LED / VCSEL', 'Penghantaran: Banyak laluan pantulan', 'Jarak pendek (biasanya <2 km)', 'Prestasi lebih rendah pada jarak jauh', 'Kos lebih rendah untuk peralatan', 'Lebih mudah untuk penjajaran'],
           }}
@@ -954,10 +1008,10 @@ function ConnectionNotes() {
         <div className="grid sm:grid-cols-5 gap-3">
           {[
             { icon: Scissors, step: 'a. Stripping', text: 'Tanggalkan lapisan pelindung dari fiber untuk mendedahkan bahagian kaca.' },
-            { icon: Droplet, step: 'b. Membersihkan', text: 'Bersihkan hujung fiber dengan alkohol isopropil dan kain bebas serabut 🧽.' },
-            { icon: Scissors, step: 'c. Cleave', text: 'Potong hujung fiber secara rata menggunakan alat cleaver ✂️.' },
-            { icon: Plug, step: 'd. Masukkan', text: 'Masukkan kedua-dua hujung fiber ke dalam penyambung khas sehingga bertemu di tengah 🔗.' },
-            { icon: TestTube, step: 'e. Kunci & Uji', text: 'Kunci penyambung dan uji sambungan menggunakan meter kuasa atau sumber cahaya 🧪.' },
+            { icon: Droplet, step: 'b. Membersihkan', text: 'Bersihkan hujung fiber dengan alkohol isopropil dan kain bebas serabut.' },
+            { icon: Scissors, step: 'c. Cleave', text: 'Potong hujung fiber secara rata menggunakan alat cleaver.' },
+            { icon: Plug, step: 'd. Masukkan', text: 'Masukkan kedua-dua hujung fiber ke dalam penyambung khas sehingga bertemu di tengah.' },
+            { icon: TestTube, step: 'e. Kunci & Uji', text: 'Kunci penyambung dan uji sambungan menggunakan meter kuasa atau sumber cahaya.' },
           ].map((item, i, arr) => (
             <div key={item.step} className="flex flex-col items-center text-center gap-2">
               <div className="w-11 h-11 rounded-xl bg-cyan-50 flex items-center justify-center text-cyan-700"><item.icon size={20} /></div>
@@ -1041,7 +1095,7 @@ function FusionNotes() {
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       <InfoCard title="Apakah Fusion Splicing?" icon={Zap}>
-        <p>Mencairkan (atau meleburkan) hujung kabel gentian optik merupakan satu proses yang tepat yang dikenali sebagai <b>Fusion Splicing</b>. Fusion Splicing adalah proses menggabungkan atau mengimpal dua kabel fiber optik bersama-sama, biasanya dilakukan oleh <b>arka elektrik (electric arc)</b> ⚡.</p>
+        <p>Mencairkan (atau meleburkan) hujung kabel gentian optik merupakan satu proses yang tepat yang dikenali sebagai <b>Fusion Splicing</b>. Fusion Splicing adalah proses menggabungkan atau mengimpal dua kabel fiber optik bersama-sama, biasanya dilakukan oleh <b>arka elektrik (electric arc)</b>.</p>
         <p className="mt-3">Kaedah ini digunakan untuk menghasilkan sambungan yang <b>lancar</b> dengan <b>kehilangan isyarat yang sangat rendah</b> antara dua kabel gentian optik. Fusion splicing adalah kaedah yang paling meluas digunakan kerana ia menghasilkan kehilangan isyarat rendah dan pantulan balikan yang rendah. Hasil cantuman menggunakan fusion splicer sangat kuat dan paling boleh dipercayai.</p>
       </InfoCard>
 
@@ -1052,7 +1106,7 @@ function FusionNotes() {
       {/* Process flow */}
       <div>
         <h3 className="font-black text-slate-900 text-lg mb-4">Rajah Proses Fusion Splicing</h3>
-        <FlowVertical steps={['Stripping', 'Cleaning', 'Cleaving', 'Fiber Alignment 🎯', 'Prefuse Cycle', 'Electric Arc ⚡', 'Fusion Splice', 'Loss Estimation', 'Splice Protection 🛡️']} />
+        <FlowVertical steps={['Stripping', 'Cleaning', 'Cleaving', 'Fiber Alignment', 'Prefuse Cycle', 'Electric Arc', 'Fusion Splice', 'Loss Estimation', 'Splice Protection']} />
       </div>
 
       {/* Before / During / After */}
@@ -1067,7 +1121,7 @@ function FusionNotes() {
           <p className="text-[11px] text-slate-600">Dua hujung gentian terpisah, belum disejajarkan.</p>
         </div>
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
-          <p className="text-xs font-black uppercase tracking-wide text-amber-600 mb-2">During Splicing ⚡</p>
+          <p className="text-xs font-black uppercase tracking-wide text-amber-600 mb-2">During Splicing</p>
           <div className="flex items-center justify-center gap-0.5 mb-2">
             <div className="w-9 h-1.5 bg-cyan-500 rounded-full" />
             <Zap size={18} className="text-amber-500 fiber-anim-spark" />
@@ -1076,7 +1130,7 @@ function FusionNotes() {
           <p className="text-[11px] text-amber-800">Gentian diselaraskan &amp; dicantum menggunakan arka elektrik.</p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-          <p className="text-xs font-black uppercase tracking-wide text-emerald-600 mb-2">After Splicing 🛡️</p>
+          <p className="text-xs font-black uppercase tracking-wide text-emerald-600 mb-2">After Splicing</p>
           <div className="flex items-center justify-center mb-2">
             <div className="w-20 h-1.5 bg-gradient-to-r from-cyan-500 to-orange-500 rounded-full" />
           </div>
@@ -1096,7 +1150,7 @@ function FusionNotes() {
         </ol>
       </InfoCard>
 
-      <InfoCard title="Penyambungan Automatik (Automated Splicing)" icon={Sparkles}>
+      <InfoCard title="Penyambungan Automatik (Automated Splicing)" icon={Lightbulb}>
         <ul className="space-y-2.5">
           {[
             'Gentian akan dialihkan ke dalam kedudukan.',
@@ -1164,10 +1218,10 @@ function TestingNotes() {
       {/* Konsep visual */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6 shadow-sm">
         <h4 className="font-black text-slate-900 mb-4">Konsep Pengujian Kehilangan Isyarat</h4>
-        <FlowHorizontal steps={['🔦 Input Light', 'Fiber', 'Connection / Splice', 'Output Light 📊']} />
+        <FlowHorizontal steps={['Input Light', 'Fiber', 'Connection / Splice', 'Output Light']} />
         <div className="grid sm:grid-cols-2 gap-3 mt-5">
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm font-bold text-emerald-800 flex items-center gap-2"><CheckCircle size={16} /> Loss Rendah ✅ - sambungan berkualiti tinggi</div>
-          <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm font-bold text-rose-800 flex items-center gap-2"><AlertTriangle size={16} /> Loss Tinggi ⚠️ - perlu dibaiki / disambung semula</div>
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm font-bold text-emerald-800 flex items-center gap-2"><CheckCircle size={16} /> Loss Rendah - sambungan berkualiti tinggi</div>
+          <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm font-bold text-rose-800 flex items-center gap-2"><AlertTriangle size={16} /> Loss Tinggi - perlu dibaiki / disambung semula</div>
         </div>
       </div>
 
@@ -1206,7 +1260,7 @@ function TestingNotes() {
             <li>Boleh dilihat melalui kabel jaket kuning/oren, kecuali jaket hitam/kelabu.</li>
           </ul>
           <div className="mt-3 bg-red-50 border border-red-200 rounded-xl p-3 text-xs font-bold text-red-900">
-            ⚠️ Sumber fiber optik biasanya rendah kekuatan untuk merosakkan mata, tetapi sentiasa semak kekuatannya dengan meter sebelum melihat ke dalamnya. Peralatan telco DWDM dan CATV mempunyai kekuatan isyarat sangat tinggi dan berbahaya - jangan sesekali melihat secara terus.
+            AMARAN: Sumber fiber optik biasanya rendah kekuatan untuk merosakkan mata, tetapi sentiasa semak kekuatannya dengan meter sebelum melihat ke dalamnya. Peralatan telco DWDM dan CATV mempunyai kekuatan isyarat sangat tinggi dan berbahaya - jangan sesekali melihat secara terus.
           </div>
         </InfoCard>
       </div>
@@ -1267,14 +1321,14 @@ function TestingNotes() {
         <h4 className="font-black text-slate-900 mb-3">Bagaimana Mengenal Pasti Sambungan yang Bermasalah?</h4>
         <ol className="space-y-2 list-decimal pl-5 text-sm text-slate-700">
           <li>Bandingkan bacaan susutan (dB) dengan panduan maksimum (0.5 dB connector / 0.2 dB splice).</li>
-          <li>Jika susutan melebihi panduan &rarr; tandakan sebagai <b>Loss Tinggi ⚠️</b>.</li>
+          <li>Jika susutan melebihi panduan &rarr; tandakan sebagai <b>Loss Tinggi</b>.</li>
           <li>Gunakan visual tracer / VFL untuk kenal pasti lokasi fizikal masalah.</li>
           <li>Bersihkan connector dan uji semula sebelum membuat keputusan untuk sambung semula.</li>
         </ol>
       </div>
 
       <Ringkasan>
-        Pengujian fiber optik memastikan setiap sambungan mencapai <b>low-loss</b> dan <b>berkualiti tinggi</b> sebelum rangkaian beroperasi. Peralatan utama: Power Source, Power Meter, kabel rujukan, dan pencuci. Susutan dikira sebagai <b>Kuasa Diukur &minus; Kuasa Rujukan</b>, dan dibandingkan dengan panduan maksimum untuk keputusan Pass ✅ / Fail ❌.
+        Pengujian fiber optik memastikan setiap sambungan mencapai <b>low-loss</b> dan <b>berkualiti tinggi</b> sebelum rangkaian beroperasi. Peralatan utama: Power Source, Power Meter, kabel rujukan, dan pencuci. Susutan dikira sebagai <b>Kuasa Diukur &minus; Kuasa Rujukan</b>, dan dibandingkan dengan panduan maksimum untuk keputusan Pass / Fail.
       </Ringkasan>
     </div>
   );
@@ -1299,7 +1353,7 @@ function OtdrNotes() {
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6 shadow-sm">
         <h4 className="font-black text-slate-900 mb-4">Rajah Proses OTDR</h4>
-        <FlowHorizontal steps={['📈 OTDR', 'Fiber Link', 'Events', 'Trace', '🔍 Analysis', 'Troubleshooting']} />
+        <FlowHorizontal steps={['OTDR', 'Fiber Link', 'Events', 'Trace', 'Analysis', 'Troubleshooting']} />
       </div>
 
       <InfoCard title="Peralatan Ujian OTDR" icon={Wrench}>
@@ -1348,7 +1402,7 @@ function OtdrNotes() {
           <span className="absolute left-1 top-2 text-[9px] font-black text-slate-500">Start</span>
           <span className="absolute left-[14%] top-2 text-[9px] font-black text-cyan-700">Connector</span>
           <span className="absolute left-[34%] top-6 text-[9px] font-black text-cyan-700">Splice</span>
-          <span className="absolute left-[54%] top-12 text-[9px] font-black text-amber-600">⚠️ Loss Event</span>
+          <span className="absolute left-[54%] top-12 text-[9px] font-black text-amber-700 bg-amber-50 border border-amber-300 rounded px-1.5 py-0.5">Loss Event</span>
           <span className="absolute right-1 bottom-2 text-[9px] font-black text-slate-500">End of Fiber</span>
         </div>
       </div>
@@ -1419,7 +1473,7 @@ function DocumentationNotes() {
       {/* Troubleshooting flow */}
       <div>
         <h3 className="font-black text-slate-900 text-lg mb-4">Proses Troubleshooting Sistematik</h3>
-        <FlowVertical steps={['Kenal pasti masalah 🔍', 'Pemeriksaan fizikal', 'Semak connector / sambungan 🔗', 'Bersihkan & periksa fiber 🧹', 'Uji sambungan 📏', 'Analisis keputusan 📊', 'Baiki / buat semula sambungan 🛠️', 'Uji semula', 'Rekod keputusan 📝']} />
+        <FlowVertical steps={['Kenal pasti masalah', 'Pemeriksaan fizikal', 'Semak connector / sambungan', 'Bersihkan & periksa fiber', 'Uji sambungan', 'Analisis keputusan', 'Baiki / buat semula sambungan', 'Uji semula', 'Rekod keputusan']} />
       </div>
 
       <InfoCard title="Asas Baikpulih Kabel Fiber Optik" icon={ShieldCheck}>
@@ -1826,14 +1880,14 @@ function Consultant() {
               </label>
             ))}
           </div>
-          <button onClick={analyse} className="w-full mt-6 bg-gradient-to-r from-cyan-600 to-blue-700 text-white px-6 py-4 rounded-xl font-black flex items-center justify-center gap-2 hover:brightness-110"><Sparkles size={19} /> Jana Cadangan</button>
+          <button onClick={analyse} className="w-full mt-6 bg-gradient-to-r from-cyan-600 to-blue-700 text-white px-6 py-4 rounded-xl font-black flex items-center justify-center gap-2 hover:brightness-110"><Lightbulb size={19} aria-hidden="true" /> Jana Cadangan</button>
         </div>
 
         <div className="bg-slate-950 text-white rounded-2xl p-6 shadow-xl relative overflow-hidden min-h-[520px]">
           <div className="absolute -right-20 -top-20 w-64 h-64 bg-cyan-500/20 rounded-full blur-3xl" />
           {!result ? (
             <div className="h-full flex flex-col items-center justify-center text-center relative z-10 py-16">
-              <div className="w-20 h-20 rounded-3xl bg-white/10 border border-white/10 flex items-center justify-center"><Sparkles size={38} className="text-cyan-300" /></div>
+              <div className="w-20 h-20 rounded-3xl bg-white/10 border border-white/10 flex items-center justify-center"><Lightbulb size={38} className="text-cyan-300" aria-hidden="true" /></div>
               <h3 className="text-2xl font-black mt-6">FiberPintar AI</h3>
               <p className="text-slate-300 mt-3 max-w-sm">Lengkapkan pilihan di sebelah untuk melihat jenis fiber, kabel, connector dan ujian yang dicadangkan.</p>
             </div>
@@ -1855,8 +1909,7 @@ function Consultant() {
   );
 }
 
-export default function IKR3033({ onBackToPortal }) {
-  const [view, setView] = useState('menu');
+export default function IKR3033({ onBackToPortal, initialTarget = null, onOpenMastery }) {
   const [readState, setReadState] = useState(() => {
     const fallback = [false, false, false, false, false, false, false, false];
     try {
@@ -1869,6 +1922,17 @@ export default function IKR3033({ onBackToPortal }) {
     }
     return fallback;
   });
+  const quizUnlocked = readState[sections.length - 1] === true;
+  const [view, setView] = useState(() => {
+    const req = initialTarget?.view;
+    if (!req) return 'menu';
+    if (req === 'quiz') return (initialTarget?.quizMode === 'learn' || initialTarget?.quizMode === 'diagnostic' || quizUnlocked) ? 'quiz' : 'menu';
+    if (sections.some((s) => s.id === req)) return req;
+    return 'menu';
+  });
+  const noteContainerRef = useRef(null);
+  useCliCopyEnhancer(noteContainerRef, view);
+  const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3033');
 
   const completedCount = readState.filter(Boolean).length;
   const progressPercent = Math.round((completedCount / sections.length) * 100);
@@ -1905,13 +1969,13 @@ export default function IKR3033({ onBackToPortal }) {
 
   const openSection = (id) => {
     const requested = sections.findIndex((section) => section.id === id);
-    if (requested > 0 && !readState[requested - 1]) {
+    if (!isAdminActive() && requested > 0 && !readState[requested - 1]) {
       return;
     }
 
     // Quiz hanya bisa dibuka jika semua 8 nota telah diselesaikan (readState[7] === true)
     if (id === 'quiz') {
-      if (!readState[7]) {
+      if (!isAdminActive() && !readState[7]) {
         // Kuiz terkunci - pelajar belum selesai semua nota
         return;
       }
@@ -1932,7 +1996,7 @@ export default function IKR3033({ onBackToPortal }) {
     }
   };
 
-  const markReadingComplete = (id) => {
+  const markReadingComplete = (id, { advance = false } = {}) => {
     const requested = sections.findIndex((section) => section.id === id);
     if (requested < 0) {
       return;
@@ -1943,9 +2007,12 @@ export default function IKR3033({ onBackToPortal }) {
     setReadState(nextReadState);
     try { localStorage.setItem('ikr3033-read-state', JSON.stringify(nextReadState)); } catch { /* storan tidak tersedia */ }
 
-    const nextInLine = sections[requested + 1];
-    if (nextInLine) {
-      setView(nextInLine.id);
+    if (advance) {
+      const nextInLine = sections[requested + 1];
+      if (nextInLine) {
+        setView(nextInLine.id);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -1961,7 +2028,18 @@ export default function IKR3033({ onBackToPortal }) {
       docs: <DocumentationNotes />,
       selection: <SelectionGuide />,
       inspection: <InspectionProcedure />,
-      quiz: <Quiz />,
+      quiz: (
+        <SmartQuizEngine
+          moduleCode="IKR3033"
+          sets={kpQuizSets}
+          passScore={18}
+          kpLocked={!quizUnlocked}
+          initialMode={initialTarget?.quizMode || 'kp'}
+          initialKpId={initialTarget?.kpId || null}
+          onOpenNote={(secId) => { setView(secId); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onOpenMastery={onOpenMastery}
+        />
+      ),
       model3d: <Fiber3DAR />,
       calculator: <FiberCalculator />,
       consultant: <Consultant />,
@@ -1996,13 +2074,29 @@ export default function IKR3033({ onBackToPortal }) {
           </div>
         </div>
         <PageHeader title={headerMeta.title} subtitle={headerMeta.subtitle || headerMeta.desc} icon={headerMeta.icon} onBack={backToMenu} accent={headerMeta.accent || 'blue'} />
-        {content}
         {showCompleteButton && (
-          <div className="max-w-6xl mx-auto px-4 py-6">
-            <button onClick={() => markReadingComplete(view)} className="w-full md:w-auto bg-emerald-600 text-white px-6 py-3 rounded-xl font-black hover:bg-emerald-700 transition-colors">
-              <span className="inline-flex items-center gap-2"><CheckCircle size={17} /> Selesai Baca</span>
-            </button>
-          </div>
+          <NoteToolbar
+            moduleCode="IKR3033"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onOpenMastery={onOpenMastery}
+          />
+        )}
+        <div ref={noteContainerRef}>{content}</div>
+        {showCompleteButton && (
+          <NoteBottomNav
+            moduleCode="IKR3033"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            quizUnlocked={quizUnlocked}
+            onMarkComplete={markReadingComplete}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onBackToMenu={backToMenu}
+            onOpenQuiz={() => { setView('quiz'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          />
         )}
         <footer className="max-w-6xl mx-auto px-4 py-8 text-center text-xs text-slate-500">IKR3033 Fiber Cabling - eSL-IKR, ADTEC JTM Kampus Sandakan</footer>
       </div>
@@ -2170,6 +2264,7 @@ function FiberCalculator() {
       <FiberAnimStyles />
       <ModuleMenu title="Modul IKR3033: Fiber Cabling" icon={sections[0].icon} secondaryIcon={sections[1].icon}
         onBack={onBackToPortal} topics={sections} read={readState} onTopic={section => openSection(section.id)} onReset={resetProgress}
+        masterySummary={masterySummary} onOpenMastery={onOpenMastery}
         download={{ href: `${import.meta.env.BASE_URL}IKR3033_Fiber_Cabling.pdf`, label: 'Muat Turun Nota PDF', local: true }}
         description={<>Nota penerangan IKR3033 dipecahkan kepada bahagian pembelajaran yang lebih jelas: pengenalan, struktur kabel, jenis fiber, teknik penyambungan, fusion splicing, pengujian, OTDR serta dokumentasi dan troubleshooting.</>}>
         <ModuleActivities activities={featureCards} quizLocked={!readState[sections.length - 1]} onOpen={openSection} />

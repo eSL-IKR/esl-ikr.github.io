@@ -1,6 +1,10 @@
 import ModuleMenu, { ModuleAction } from './ModuleMenu';
+import { getJtmPdf } from './data/jtmPdfLinks.js';
 import ModulePhotoGuide from './ModulePhotoGuide';
 import React, { useState, useEffect, useRef } from 'react';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import TopicMasteryGate from './mastery/TopicMasteryGate';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
 import { 
   CheckCircle, 
   ChevronRight, 
@@ -306,6 +310,34 @@ const rawQuizQuestions = [
   { question: "Antara yang berikut, manakah merupakan kaedah yang paling berkesan untuk membengkokkan konduit Polyvinyl Chloride (PVC) bagi mendapatkan sudut 90 darjah yang sempurna tanpa menyebabkan kerosakan fizikal pada konduit?", options: ["Mengaplikasikan haba secara langsung menggunakan api sehingga struktur plastik konduit menjadi cair sepenuhnya.", "Memotong konduit kepada dua bahagian berasingan dan menyambungkannya semula menggunakan simen pelarut PVC.", "Menggunakan tekanan impak dengan mengetuk konduit menggunakan tukul besi sehingga ia mencapai sudut yang diinginkan.", "Menggunakan bantuan spring pembengkok (bending spring) yang dimasukkan ke dalam konduit sebelum proses membengkok dilakukan."], correct: 3 }
 ];
 
+// Pemetaan rasmi 4 KP IKR3023 (JTM SIKR03 / J619-003-3:2023)
+const ikr3023QuizSets = [
+  {
+    id: 'kp1',
+    code: 'KP 1/4',
+    title: 'Pengenalan kepada Rangkaian',
+    questions: [0, 1, 2, 3, 10, 20, 22, 26, 28, 33].map((i) => rawQuizQuestions[i]),
+  },
+  {
+    id: 'kp2',
+    code: 'KP 2/4',
+    title: 'Pengenalan kepada Perkakasan Rangkaian',
+    questions: [4, 5, 6, 7, 8, 9, 24, 27, 29, 30, 31, 38].map((i) => rawQuizQuestions[i]),
+  },
+  {
+    id: 'kp3',
+    code: 'KP 3/4',
+    title: 'Pengenalan kepada Pelan Rangkaian',
+    questions: [11, 13, 14, 16, 21, 32, 34, 36].map((i) => rawQuizQuestions[i]),
+  },
+  {
+    id: 'kp4',
+    code: 'KP 4/4',
+    title: 'Pengenalan kepada Pemasangan Kabel',
+    questions: [12, 15, 17, 18, 19, 23, 25, 35, 37, 39].map((i) => rawQuizQuestions[i]),
+  },
+];
+
 // ==========================================
 // DATA INFOGRAFIK DATA STRUCTURES
 // ==========================================
@@ -598,9 +630,10 @@ const terminationSteps = {
 // ==========================================
 // KOMPONEN UTAMA
 // ==========================================
-export default function ModuleIKR3023({ onBackToPortal }) {
-  const [view, setView] = useState('menu');
-  const [activeTopic, setActiveTopic] = useState(null);
+export default function ModuleIKR3023({ onBackToPortal, initialTarget = null, onOpenMastery }) {
+  const matchedInitialTopic = initialTarget?.view ? topics.find((t) => t.id === initialTarget.view) : null;
+  const [view, setView] = useState(() => (initialTarget?.view === 'quiz' ? 'quiz' : matchedInitialTopic ? 'topic' : 'menu'));
+  const [activeTopic, setActiveTopic] = useState(() => matchedInitialTopic || null);
   const [activeTab, setActiveTab] = useState('basic');
   const [quizScore, setQuizScore] = useState(0);
   const [quizCompleted, setQuizCompleted] = useState(false);
@@ -623,9 +656,25 @@ export default function ModuleIKR3023({ onBackToPortal }) {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [view, activeTopic]);
   useEffect(() => { try { localStorage.setItem('ikr3023_progress', unlockedTopicIndex.toString()); } catch (e) {} }, [unlockedTopicIndex]);
 
-  const handleTopicClick = (topic, index) => {
-    setActiveTopic(topic); setView('topic'); setActiveTab('basic');
-    if (index === unlockedTopicIndex) setUnlockedTopicIndex(prev => prev + 1);
+  const handleTopicClick = (topic) => {
+    setActiveTopic(topic);
+    setView('topic');
+    setActiveTab('basic');
+  };
+
+  const getIkr3023GateConfig = (topicId) => {
+    const idxMap = {
+      topologi: 0,
+      kabel: 0,
+      kelajuan: 0,
+      alatan: 1,
+      peralatan: 1,
+      struktur: 2,
+      bahan: 3,
+      prosedur: 3,
+    };
+    const set = ikr3023QuizSets[idxMap[topicId] ?? 0];
+    return { kpId: set.id, kpCode: set.code, questions: set.questions };
   };
 
   // --- FUNGSI AUTO-SHUFFLE KUIZ ---
@@ -746,16 +795,18 @@ export default function ModuleIKR3023({ onBackToPortal }) {
       try { localStorage.removeItem('ikr3023_progress'); } catch { /* storan tidak tersedia */ }
     };
     const quizLocked = unlockedTopicIndex < topics.length;
+    const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3023');
     return (
       <>
         <ModuleMenu title="Modul IKR3023: Network Structured Cabling" icon={Globe} secondaryIcon={Cable} onBack={onBackToPortal}
           progressTitle="Status Bacaan Modul" progressIcon={Activity}
-          download={{ href: 'https://drive.google.com/drive/folders/190H5Gnsui3COMH6NUOMYFcUEH0eFY5x1?usp=drive_link', label: 'Muat Turun Nota' }}
+          masterySummary={masterySummary} onOpenMastery={onOpenMastery}
+          download={{ href: getJtmPdf('IKR3023').downloadUrl, label: 'Muat Turun Nota PDF Penuh' }}
           topics={topics} read={topics.map((_, index) => index < unlockedTopicIndex)} onTopic={handleTopicClick} onReset={resetReading}>
           <ModuleAction icon={ShieldAlert} title="Prosedur Keselamatan" description="Amalan keselamatan dan penyelenggaraan."
             accent="amber" onClick={() => setView('inspection')} />
           <ModuleAction icon={CheckCircle} title="Ujian Modul IKR3023"
-            description={quizLocked ? 'Selesaikan semua topik untuk membuka kuiz.' : quizCompleted ? 'Ulang kaji penilaian anda.' : 'Uji kefahaman anda.'}
+            description={quizLocked ? 'Selesaikan semua topik untuk membuka kuiz.' : quizCompleted ? 'Ulang kaji penilaian anda (40 soalan · 4 KP).' : 'Uji kefahaman anda (40 soalan · 4 KP).'}
             accent="green" locked={quizLocked} onClick={initializeQuiz} />
           <ModuleAction icon={Box} title="Bilik Server Maya" description="Terokai model 3D peralatan rangkaian."
             accent="indigo" onClick={() => setView('ar')} />
@@ -1749,84 +1800,70 @@ export default function ModuleIKR3023({ onBackToPortal }) {
             </div>
           )}
         </div>
+        {(() => {
+          const curIdx = topics.findIndex((t) => t.id === activeTopic.id);
+          const gate = getIkr3023GateConfig(activeTopic.id);
+          const isCompleted = curIdx < unlockedTopicIndex;
+          const isLast = curIdx === topics.length - 1;
+          return (
+            <div className="px-6 md:px-8 pb-6">
+              <TopicMasteryGate
+                moduleCode="IKR3023"
+                topicTitle={activeTopic.title}
+                kpId={gate.kpId}
+                kpCode={gate.kpCode}
+                noteSectionId={activeTopic.id}
+                rawQuestions={gate.questions}
+                isCompleted={isCompleted}
+                isLast={isLast}
+                onUnlock={() => setUnlockedTopicIndex((prev) => Math.max(prev, curIdx + 1))}
+                onContinue={() => {
+                  const next = topics[curIdx + 1];
+                  if (next) {
+                    setActiveTopic(next);
+                    setActiveTab('basic');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                onOpenFullQuiz={() => {
+                  setView('quiz');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            </div>
+          );
+        })()}
         <BackButton />
       </div>
     </div>
   );
 
-  const renderQuiz = () => (
-    <div className="animate-fade-in bg-white rounded-2xl shadow-xl p-4 sm:p-8">
-      {!quizCompleted ? (
-        <>
-          <div className="flex justify-between items-center mb-8 border-b pb-4">
-            <h2 className="text-2xl font-bold flex items-center gap-2"><CheckSquare className="text-green-500"/> Uji Pengetahuan Anda!!</h2>
-            <button onClick={() => setView('menu')} className="bg-slate-100 px-4 py-2 rounded-xl font-bold text-sm hover:bg-slate-200">Kembali</button>
-          </div>
-
-          <div className="mb-6 flex justify-end">
-             <span className="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full font-bold text-sm shadow-sm border border-blue-200">
-               Menjawab: {Object.keys(quizAnswers).length} / {currentQuizQuestions.length}
-             </span>
-          </div>
-
-          <div className="space-y-8">
-            {currentQuizQuestions.map((q, qIndex) => (
-              <div key={qIndex} className="bg-slate-50 p-5 sm:p-6 rounded-xl border border-slate-200 shadow-sm hover:border-blue-300 transition-colors">
-                <p className="font-bold text-[16px] sm:text-lg mb-5 text-slate-800 whitespace-pre-wrap leading-relaxed">
-                  {qIndex + 1}. {q.question}
-                </p>
-                <div className="space-y-3">
-                  {q.options.map((opt, oIndex) => (
-                    <label key={oIndex} className={`flex items-center p-3 sm:p-4 rounded-lg cursor-pointer border-2 transition-all shadow-sm ${quizAnswers[qIndex] === oIndex ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-200' : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300'}`}>
-                      <input 
-                        type="radio" 
-                        name={`q-${qIndex}`} 
-                        value={oIndex} 
-                        checked={quizAnswers[qIndex] === oIndex} 
-                        onChange={() => handleQuizSubmit(qIndex, oIndex)} 
-                        className="w-5 h-5 text-blue-600 focus:ring-blue-500 border-gray-300 shrink-0" 
-                      />
-                      <span className="ml-3 font-medium text-sm sm:text-[15px] text-slate-700">{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-10 text-center">
-            <button 
-              onClick={calculateScore} 
-              disabled={Object.keys(quizAnswers).length < currentQuizQuestions.length} 
-              className={`px-10 py-4 rounded-xl font-bold text-lg text-white transition-all ${Object.keys(quizAnswers).length < currentQuizQuestions.length ? 'bg-slate-300 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600 shadow-[0_10px_20px_rgba(34,197,94,0.3)] hover:-translate-y-1'}`}
-            >
-              Hantar Jawapan
-            </button>
-            {Object.keys(quizAnswers).length < currentQuizQuestions.length && (
-              <p className="text-red-500 text-sm mt-4 font-semibold bg-red-50 py-2 rounded-lg border border-red-100 max-w-sm mx-auto">Sila jawab KESEMUA {currentQuizQuestions.length} soalan sebelum menghantar.</p>
-            )}
-          </div>
-        </>
-      ) : (
-        <div className="text-center py-10">
-          <div className="text-sm font-bold text-slate-500 uppercase tracking-widest mb-4">Keputusan Ujian Anda</div>
-          <div className="w-32 h-32 mx-auto rounded-full bg-blue-50 flex items-center justify-center mb-6 border-4 border-blue-100 shadow-inner">
-            <Award className="text-blue-500" size={64} />
-          </div>
-          <div className="text-6xl font-black text-slate-800 mb-2">
-            {quizScore} <span className="text-2xl text-slate-400">/ {currentQuizQuestions.length}</span>
-          </div>
-          <p className="text-lg text-slate-600 font-medium mb-8">
-            Markah Keseluruhan: <span className="text-blue-600 font-bold">{Math.round((quizScore / currentQuizQuestions.length) * 100)}%</span>
-          </p>
-
-          <button onClick={initializeQuiz} className="px-8 py-3.5 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:-translate-y-1 flex items-center justify-center gap-2 mx-auto">
-            <RotateCcw size={20}/> Cuba Semula (Auto-Shuffle)
-          </button>
-          <BackButton/>
-        </div>
-      )}
-    </div>
-  );
+  const renderQuiz = () => {
+    const quizLocked = unlockedTopicIndex < topics.length;
+    return (
+      <div className="animate-fade-in">
+        <SmartQuizEngine
+          moduleCode="IKR3023"
+          sets={ikr3023QuizSets}
+          kpLocked={quizLocked}
+          initialMode={initialTarget?.quizMode || (quizLocked ? 'learn' : 'kp')}
+          initialKpId={initialTarget?.kpId || null}
+          onOpenNote={(secId) => {
+            const found = topics.find((t) => t.id === secId);
+            if (found) {
+              setActiveTopic(found);
+              setView('topic');
+            } else {
+              setView('menu');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenMastery={onOpenMastery}
+        />
+        <BackButton />
+      </div>
+    );
+  };
 
   const renderInspection = () => (
     <div className="animate-fade-in w-full">

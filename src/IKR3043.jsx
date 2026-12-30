@@ -1,6 +1,10 @@
 import ModuleMenu, { ModuleActivities } from './ModuleMenu';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ikr3043QuizSets } from './IKR3043QuizData.js';
+import SmartQuizEngine from './mastery/SmartQuizEngine';
+import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEnhancerBar';
+import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
+import { isAdminActive } from './mastery/adminMode.js';
 import {
   Activity,
   ArrowLeft,
@@ -262,8 +266,13 @@ function PageHeader({ title, subtitle, icon: Icon, onBack, accent = 'blue' }) {
 
 function InfoCard({ title, children, icon: Icon = CircleDot }) {
   return (
-    <article className="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm">
-      <h3 className="font-black text-slate-900 text-lg flex items-center gap-2 mb-3"><Icon size={20} className="text-blue-600" /> {title}</h3>
+    <article className="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md">
+      <h3 className="font-black text-slate-900 text-lg flex items-center gap-3 mb-3.5">
+        <span className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <span>{title}</span>
+      </h3>
       <div className="text-sm md:text-base text-slate-600 leading-relaxed">{children}</div>
     </article>
   );
@@ -440,9 +449,9 @@ function DevicesNotes() {
         </InfoCard>
       </div>
 
-      {/* ======= 📚 NOTA TAMBAHAN ======= */}
+      {/* ======= NOTA TAMBAHAN ======= */}
       <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 text-center font-black text-sm tracking-wide">
-        📚 NOTA TAMBAHAN - Peranti Nod Akhir, Peripheral, Router &amp; Wireless AP/WLC/LWAP
+        NOTA TAMBAHAN - Peranti Nod Akhir, Peripheral, Router &amp; Wireless AP/WLC/LWAP
       </div>
 
       {/* ---- END NODE DEVICES ---- */}
@@ -452,11 +461,11 @@ function DevicesNotes() {
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {[
-          { icon: Monitor, title: '🖥️ Desktop Computer', maksud: 'Komputer meja yang direka untuk digunakan di lokasi tetap.', ciri: 'Prestasi tinggi, boleh dinaik taraf (RAM/storan), tidak mudah alih.', kegunaan: 'Kerja pejabat, reka bentuk grafik ringan, pembelajaran di makmal komputer.', fungsi: 'Bersambung ke rangkaian melalui port Ethernet (NIC) atau Wi-Fi adapter.' },
-          { icon: Server, title: '⚙️ Workstation', maksud: 'Komputer berprestasi tinggi direka untuk tugasan berat/profesional.', ciri: 'Pemproses & RAM lebih kuat, kad grafik profesional, storan besar.', kegunaan: 'Reka bentuk 3D/CAD, penyuntingan video, analisis data & sains.', fungsi: 'Sering bersambung ke rangkaian berkelajuan tinggi (Gigabit Ethernet).' },
-          { icon: Laptop, title: '💻 Laptop', maksud: 'Komputer mudah alih yang menggabungkan semua komponen dalam satu unit.', ciri: 'Ringan, bateri terbina dalam, boleh dibawa ke mana-mana.', kegunaan: 'Kerja jarak jauh (remote work), pembelajaran mudah alih, mesyuarat.', fungsi: 'Bersambung melalui Wi-Fi atau port Ethernet apabila tersedia.' },
-          { icon: Tablet, title: '📱 Tablet', maksud: 'Peranti mudah alih berskrin sentuh, lebih kecil daripada laptop.', ciri: 'Sangat ringan, jangka hayat bateri panjang, antara muka sentuh.', kegunaan: 'Semakan e-mel, pembentangan, aplikasi produktiviti ringan.', fungsi: 'Bersambung ke rangkaian terutamanya melalui Wi-Fi (sesetengah model sokong data mudah alih).' },
-          { icon: Smartphone, title: '📲 Smartphone', maksud: 'Telefon pintar yang berfungsi juga sebagai peranti pengkomputeran mudah alih.', ciri: 'Paling mudah alih, sentiasa dibawa bersama pengguna.', kegunaan: 'Komunikasi, akses e-mel/aplikasi rangkaian di mana-mana sahaja.', fungsi: 'Bersambung melalui Wi-Fi atau rangkaian selular (4G/5G).' },
+          { icon: Monitor, title: 'Desktop Computer', maksud: 'Komputer meja yang direka untuk digunakan di lokasi tetap.', ciri: 'Prestasi tinggi, boleh dinaik taraf (RAM/storan), tidak mudah alih.', kegunaan: 'Kerja pejabat, reka bentuk grafik ringan, pembelajaran di makmal komputer.', fungsi: 'Bersambung ke rangkaian melalui port Ethernet (NIC) atau Wi-Fi adapter.' },
+          { icon: Server, title: 'Workstation', maksud: 'Komputer berprestasi tinggi direka untuk tugasan berat/profesional.', ciri: 'Pemproses & RAM lebih kuat, kad grafik profesional, storan besar.', kegunaan: 'Reka bentuk 3D/CAD, penyuntingan video, analisis data & sains.', fungsi: 'Sering bersambung ke rangkaian berkelajuan tinggi (Gigabit Ethernet).' },
+          { icon: Laptop, title: 'Laptop', maksud: 'Komputer mudah alih yang menggabungkan semua komponen dalam satu unit.', ciri: 'Ringan, bateri terbina dalam, boleh dibawa ke mana-mana.', kegunaan: 'Kerja jarak jauh (remote work), pembelajaran mudah alih, mesyuarat.', fungsi: 'Bersambung melalui Wi-Fi atau port Ethernet apabila tersedia.' },
+          { icon: Tablet, title: 'Tablet', maksud: 'Peranti mudah alih berskrin sentuh, lebih kecil daripada laptop.', ciri: 'Sangat ringan, jangka hayat bateri panjang, antara muka sentuh.', kegunaan: 'Semakan e-mel, pembentangan, aplikasi produktiviti ringan.', fungsi: 'Bersambung ke rangkaian terutamanya melalui Wi-Fi (sesetengah model sokong data mudah alih).' },
+          { icon: Smartphone, title: 'Smartphone', maksud: 'Telefon pintar yang berfungsi juga sebagai peranti pengkomputeran mudah alih.', ciri: 'Paling mudah alih, sentiasa dibawa bersama pengguna.', kegunaan: 'Komunikasi, akses e-mel/aplikasi rangkaian di mana-mana sahaja.', fungsi: 'Bersambung melalui Wi-Fi atau rangkaian selular (4G/5G).' },
         ].map((d) => (
           <div key={d.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-700 mb-3"><d.icon size={19} /></div>
@@ -531,10 +540,10 @@ function DevicesNotes() {
 
       <div className="grid sm:grid-cols-2 gap-4">
         {[
-          { icon: Home, title: '🏠 Home Router', skala: 'Rangkaian kecil (rumah)', ciri: 'DHCP, Wi-Fi terbina dalam, NAT & firewall asas', guna: 'Sambungan Internet isi rumah, capaian sederhana pengguna' },
-          { icon: Users, title: '🏢 Enterprise Router', skala: 'Organisasi besar', ciri: 'Prestasi & keselamatan tinggi, sokong protokol lanjutan', guna: 'Ibu pejabat syarikat, kampus, hospital' },
-          { icon: Wifi, title: '📡 Wireless Router', skala: 'Rumah / pejabat kecil', ciri: 'Gabung fungsi Router + Switch + AP dalam satu peranti', guna: 'Sambungan LAN & Wi-Fi serentak tanpa peranti berasingan' },
-          { icon: GitBranch, title: '⚡ Core Router', skala: 'Teras rangkaian besar (backbone)', ciri: 'Throughput sangat tinggi, kestabilan maksimum', guna: 'ISP, backbone kampus/organisasi besar' },
+          { icon: Home, title: 'Home Router', skala: 'Rangkaian kecil (rumah)', ciri: 'DHCP, Wi-Fi terbina dalam, NAT & firewall asas', guna: 'Sambungan Internet isi rumah, capaian sederhana pengguna' },
+          { icon: Users, title: 'Enterprise Router', skala: 'Organisasi besar', ciri: 'Prestasi & keselamatan tinggi, sokong protokol lanjutan', guna: 'Ibu pejabat syarikat, kampus, hospital' },
+          { icon: Wifi, title: 'Wireless Router', skala: 'Rumah / pejabat kecil', ciri: 'Gabung fungsi Router + Switch + AP dalam satu peranti', guna: 'Sambungan LAN & Wi-Fi serentak tanpa peranti berasingan' },
+          { icon: GitBranch, title: 'Core Router', skala: 'Teras rangkaian besar (backbone)', ciri: 'Throughput sangat tinggi, kestabilan maksimum', guna: 'ISP, backbone kampus/organisasi besar' },
         ].map((r) => (
           <div key={r.title} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-orange-700 mb-3"><r.icon size={19} /></div>
@@ -548,7 +557,7 @@ function DevicesNotes() {
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6 shadow-sm sm:col-span-2">
         <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-orange-700 mb-3"><ChevronRight size={19} /></div>
-        <p className="font-black text-slate-900 text-sm mb-3">🌐 Edge Router - Sempadan Rangkaian</p>
+        <p className="font-black text-slate-900 text-sm mb-3">Edge Router - Sempadan Rangkaian</p>
         <p className="text-sm text-slate-600">Berada di sempadan (edge) antara rangkaian dalaman organisasi dengan rangkaian luar (ISP/Internet). Menguruskan trafik masuk &amp; keluar, sering menjalankan fungsi keselamatan tambahan sebelum data masuk ke rangkaian teras.</p>
       </div>
 
@@ -1261,8 +1270,7 @@ function IPCalculator() {
 }
 
 /* ---------------- KOMPONEN UTAMA ---------------- */
-export default function IKR3043({ onBackToPortal }) {
-  const [view, setView] = useState('menu');
+export default function IKR3043({ onBackToPortal, initialTarget = null, onOpenMastery }) {
   const [readState, setReadState] = useState(() => {
     const fallback = [false, false, false, false, false, false, false, false];
     try {
@@ -1273,6 +1281,17 @@ export default function IKR3043({ onBackToPortal }) {
     }
     return fallback;
   });
+  const quizUnlocked = readState[sections.length - 1] === true;
+  const [view, setView] = useState(() => {
+    const req = initialTarget?.view;
+    if (!req) return 'menu';
+    if (req === 'quiz') return (initialTarget?.quizMode === 'learn' || initialTarget?.quizMode === 'diagnostic' || quizUnlocked) ? 'quiz' : 'menu';
+    if (sections.some((s) => s.id === req)) return req;
+    return 'menu';
+  });
+  const noteContainerRef = useRef(null);
+  useCliCopyEnhancer(noteContainerRef, view);
+  const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3043');
 
   const completedCount = readState.filter(Boolean).length;
   const progressPercent = Math.round((completedCount / sections.length) * 100);
@@ -1295,7 +1314,7 @@ export default function IKR3043({ onBackToPortal }) {
     const requested = sections.findIndex((section) => section.id === id);
 
     if (id === 'quiz') {
-      if (!readState[7]) return;
+      if (!isAdminActive() && !readState[7]) return;
       setView(id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -1307,7 +1326,7 @@ export default function IKR3043({ onBackToPortal }) {
       return;
     }
 
-    if (requested > 0 && !readState[requested - 1]) return;
+    if (!isAdminActive() && requested > 0 && !readState[requested - 1]) return;
 
     if (requested >= 0) {
       setView(id);
@@ -1315,7 +1334,7 @@ export default function IKR3043({ onBackToPortal }) {
     }
   };
 
-  const markReadingComplete = (id) => {
+  const markReadingComplete = (id, { advance = false } = {}) => {
     const requested = sections.findIndex((section) => section.id === id);
     if (requested < 0) return;
 
@@ -1324,8 +1343,11 @@ export default function IKR3043({ onBackToPortal }) {
     setReadState(nextReadState);
     try { localStorage.setItem('ikr3043-read-state', JSON.stringify(nextReadState)); } catch { /* storan tidak tersedia */ }
 
-    const nextInLine = sections[requested + 1];
-    if (nextInLine) setView(nextInLine.id);
+    if (advance) {
+      const nextInLine = sections[requested + 1];
+      if (nextInLine) setView(nextInLine.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (view !== 'menu') {
@@ -1338,7 +1360,18 @@ export default function IKR3043({ onBackToPortal }) {
       protocol: <ProtocolNotes />,
       security: <SecurityNotes />,
       troubleshooting: <TroubleshootingNotes />,
-      quiz: <Quiz />,
+      quiz: (
+        <SmartQuizEngine
+          moduleCode="IKR3043"
+          sets={ikr3043QuizSets}
+          passScore={18}
+          kpLocked={!quizUnlocked}
+          initialMode={initialTarget?.quizMode || 'kp'}
+          initialKpId={initialTarget?.kpId || null}
+          onOpenNote={(secId) => { setView(secId); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          onOpenMastery={onOpenMastery}
+        />
+      ),
       calculator: <IPCalculator />,
       model3d: <Model3DAR />,
     }[view];
@@ -1371,13 +1404,29 @@ export default function IKR3043({ onBackToPortal }) {
           </div>
         </div>
         <PageHeader title={headerMeta.title} subtitle={headerMeta.subtitle || headerMeta.desc} icon={headerMeta.icon} onBack={backToMenu} accent={headerMeta.accent || 'blue'} />
-        {content}
         {showCompleteButton && (
-          <div className="max-w-6xl mx-auto px-4 py-6">
-            <button onClick={() => markReadingComplete(view)} className="w-full md:w-auto bg-emerald-600 text-white px-6 py-3 rounded-xl font-black hover:bg-emerald-700 transition-colors">
-              <span className="inline-flex items-center gap-2"><CheckCircle size={17} /> Selesai Baca</span>
-            </button>
-          </div>
+          <NoteToolbar
+            moduleCode="IKR3043"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onOpenMastery={onOpenMastery}
+          />
+        )}
+        <div ref={noteContainerRef}>{content}</div>
+        {showCompleteButton && (
+          <NoteBottomNav
+            moduleCode="IKR3043"
+            sections={sections}
+            activeId={view}
+            readState={readState}
+            quizUnlocked={quizUnlocked}
+            onMarkComplete={markReadingComplete}
+            onSelectSection={(id) => { setView(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            onBackToMenu={backToMenu}
+            onOpenQuiz={() => { setView('quiz'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+          />
         )}
         <footer className="max-w-6xl mx-auto px-4 py-8 text-center text-xs text-slate-500">IKR3043 Computer Fundamental Network - eSL-IKR, ADTEC JTM Kampus Sandakan</footer>
       </div>
@@ -1388,6 +1437,7 @@ export default function IKR3043({ onBackToPortal }) {
     <div className="course-menu-page min-h-screen bg-slate-50 text-slate-900">
       <ModuleMenu title="Modul IKR3043: Computer Fundamental Network" icon={sections[0].icon} secondaryIcon={sections[1].icon}
         onBack={onBackToPortal} topics={sections} read={readState} onTopic={section => openSection(section.id)} onReset={resetProgress}
+        masterySummary={masterySummary} onOpenMastery={onOpenMastery}
         description={<>Nota asas rangkaian komputer dipecahkan kepada 8 bahagian: pengenalan, jenis rangkaian, topologi, peranti, alamat IP &amp; subnetting, protokol, keselamatan serta troubleshooting - lengkap dengan kalkulator IP dan kuiz 150 soalan.</>}>
         <ModuleActivities activities={featureCards} quizLocked={!readState[sections.length - 1]} onOpen={openSection} />
       </ModuleMenu>

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, Save } from 'lucide-react';
 
 // Sandaran kemajuan tanpa akaun: eksport / import fail JSON.
@@ -21,6 +21,19 @@ export default function ProgressBackup() {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const fileRef = useRef(null);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const onDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
 
   const exportJson = () => {
     const data = readAll();
@@ -55,7 +68,7 @@ export default function ProgressBackup() {
   };
 
   return (
-    <div className="relative print:hidden">
+    <div ref={wrapRef} className="relative print:hidden">
       <button
         type="button"
         onClick={() => { setOpen(o => !o); setMsg(''); }}

@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import SmartQuizEngine from './mastery/SmartQuizEngine';
 import TopicMasteryGate from './mastery/TopicMasteryGate';
 import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
+import { useAdminMode } from './mastery/adminMode.js';
 import { 
   Cpu, 
   CircuitBoard, 
@@ -12,7 +13,8 @@ import {
   MemoryStick, 
   CheckCircle, 
   ChevronRight, 
-  ArrowLeft, 
+  ArrowLeft,
+  ArrowRight, 
   Zap, 
   BookOpen, 
   AlertTriangle,
@@ -873,6 +875,7 @@ export default function ModuleIKR3013({ onBackToPortal, initialTarget = null, on
   const [quizScore, setQuizScore] = useState(0);
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState({});
+  const { isAdmin } = useAdminMode();
   const [unlockedTopicIndex, setUnlockedTopicIndex] = useState(() => {
     try {
       const saved = localStorage.getItem('ikr3013_progress');
@@ -1333,7 +1336,7 @@ export default function ModuleIKR3013({ onBackToPortal, initialTarget = null, on
       setQuizAnswers({});
       try { localStorage.removeItem('ikr3013_progress'); } catch { /* storan tidak tersedia */ }
     };
-    const quizLocked = unlockedTopicIndex < topics.length;
+    const quizLocked = !isAdmin && unlockedTopicIndex < topics.length;
     const masterySummary = computeModuleMastery(loadMasteryStore(), 'IKR3013');
     return (
       <>
@@ -3626,9 +3629,21 @@ export default function ModuleIKR3013({ onBackToPortal, initialTarget = null, on
           const gate = getIkr3013GateConfig(activeTopic.id);
           const isCompleted = curIdx < unlockedTopicIndex;
           const isLast = curIdx === topics.length - 1;
+          const prev = topics[curIdx - 1];
+          const next = topics[curIdx + 1];
+          const scrollToGate = () => {
+            const el = document.getElementById('topic-mastery-gate');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          };
+          const goToTopic = (targetTopic) => {
+            setActiveTopic(targetTopic);
+            setActiveTab('basic');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          };
           return (
-            <div className="px-6 md:px-8 pb-6">
+            <div className="px-6 md:px-8 pb-6 space-y-4">
               <TopicMasteryGate
+                key={`ikr3013-gate-${activeTopic.id}`}
                 moduleCode="IKR3013"
                 topicTitle={activeTopic.title}
                 kpId={gate.kpId}
@@ -3637,20 +3652,87 @@ export default function ModuleIKR3013({ onBackToPortal, initialTarget = null, on
                 rawQuestions={gate.questions}
                 isCompleted={isCompleted}
                 isLast={isLast}
-                onUnlock={() => setUnlockedTopicIndex((prev) => Math.max(prev, curIdx + 1))}
-                onContinue={() => {
-                  const next = topics[curIdx + 1];
-                  if (next) {
-                    setActiveTopic(next);
-                    setActiveTab('basic');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
+                nextTopicTitle={next?.title || ''}
+                onUnlock={() => setUnlockedTopicIndex((prevIdx) => Math.max(prevIdx, curIdx + 1))}
+                onContinue={() => { if (next) goToTopic(next); }}
                 onOpenFullQuiz={() => {
                   setView('quiz');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
+              <div className="sms-panel">
+                <div className="sms-card p-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (prev) goToTopic(prev);
+                      else {
+                        setView('menu');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                    className="sms-btn sms-btn-secondary min-h-[44px]"
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    <span>{prev ? 'Sebelumnya' : 'Menu Modul'}</span>
+                  </button>
+
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 sms-tabular">
+                    Bahagian {curIdx + 1} / {topics.length}
+                  </span>
+
+                  {next ? (
+                    isCompleted || isAdmin ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!isCompleted && isAdmin) {
+                            setUnlockedTopicIndex((prevIdx) => Math.max(prevIdx, curIdx + 1));
+                          }
+                          goToTopic(next);
+                        }}
+                        className="sms-btn sms-btn-good min-h-[44px]"
+                      >
+                        <span>Nota Seterusnya: {next.title}</span>
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={scrollToGate}
+                        className="sms-btn sms-btn-secondary opacity-85 min-h-[44px]"
+                      >
+                        <Lock size={15} aria-hidden="true" />
+                        <span>Nota Seterusnya (Lulus 3/5 dahulu)</span>
+                      </button>
+                    )
+                  ) : isCompleted || isAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isCompleted && isAdmin) {
+                          setUnlockedTopicIndex((prevIdx) => Math.max(prevIdx, curIdx + 1));
+                        }
+                        setView('quiz');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="sms-btn sms-btn-primary min-h-[44px]"
+                    >
+                      <span>Ke Kuiz Penilaian</span>
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={scrollToGate}
+                      className="sms-btn sms-btn-secondary opacity-85 min-h-[44px]"
+                    >
+                      <Lock size={15} aria-hidden="true" />
+                      <span>Kuiz Penilaian (Lulus 3/5 dahulu)</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           );
         })()}
@@ -3660,7 +3742,7 @@ export default function ModuleIKR3013({ onBackToPortal, initialTarget = null, on
   );
 
   const renderQuiz = () => {
-    const quizLocked = unlockedTopicIndex < topics.length;
+    const quizLocked = !isAdmin && unlockedTopicIndex < topics.length;
     return (
       <div className="animate-fade-in">
         <SmartQuizEngine

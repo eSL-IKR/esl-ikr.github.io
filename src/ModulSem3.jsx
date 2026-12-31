@@ -6,7 +6,7 @@ import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEn
 import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
 import { isAdminActive } from './mastery/adminMode.js';
 import {
-  Activity, ArrowLeft, Award, Blocks as BlocksIcon, Bot, BookOpen, Bug, Building2, Cable, CheckCircle, ChevronRight, ClipboardCheck, Cloud, Code,
+  Activity, ArrowLeft, Award, Blocks as BlocksIcon, Bot, BookOpen, Bug, Building2, Cable, CheckCircle, ChevronDown, ChevronRight, ClipboardCheck, Cloud, Code,
   DatabaseBackup, Download, Filter, Flame, GitBranch, GraduationCap, Home, KeyRound, Lightbulb, ListChecks, Lock, Network, Plug,
   Puzzle, Radio, RefreshCw, Router, RotateCcw, Search, Server, Share2, ShieldAlert, ShieldCheck, Table2, Target, Terminal,
   Wifi, Workflow, XCircle,
@@ -355,9 +355,63 @@ function QuickNote({ q, theme, showTitle }) {
   );
 }
 
+function FullSubtopicAccordion({ sections = [], theme }) {
+  const [openIdx, setOpenIdx] = useState(0);
+  if (!sections.length) return null;
+
+  return (
+    <section className="s3-reveal rounded-3xl border border-slate-200 bg-white p-5 md:p-7 shadow-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg md:text-xl font-black text-slate-900 flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-400 inline-flex items-center justify-center shrink-0">
+            <BookOpen size={19} aria-hidden="true" />
+          </span>
+          <span>Huraian Subtopik Terperinci (Klik untuk Buka)</span>
+        </h2>
+        <span className="text-xs font-bold text-slate-500">{sections.length} subtopik</span>
+      </div>
+
+      <div className="space-y-2.5">
+        {sections.map((sec, idx) => {
+          const isOpen = openIdx === idx;
+          const plainTitle = String(sec.h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+          return (
+            <div key={`${plainTitle}-${idx}`} className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpenIdx(isOpen ? -1 : idx)}
+                className="w-full text-left px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center shrink-0">
+                    <HeadingIcon html={sec.h} className={`${theme.textStrong} !w-4 !h-4`} />
+                  </span>
+                  <span className="font-black text-sm md:text-base text-slate-900 truncate">{plainTitle || `Subtopik ${idx + 1}`}</span>
+                </span>
+                <ChevronDown
+                  size={18}
+                  className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              {isOpen && (
+                <div className="px-4 pb-5 pt-2 border-t border-slate-200 bg-white">
+                  <Blocks blocks={sec.blocks || []} theme={theme} cardBullets />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function NoteBody({ note, theme }) {
   const quick = note.quick || [];
-  if (quick.length === 0) {
+  const full = note.full || [];
+  if (quick.length === 0 && full.length === 0) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-8">
         <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 shadow-sm">
@@ -369,20 +423,23 @@ function NoteBody({ note, theme }) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-      <section className="s3-reveal rounded-3xl border border-slate-200 bg-white p-5 md:p-7 shadow-sm">
-        <h2 className="text-xl md:text-2xl font-black text-slate-900 mb-5 flex items-center gap-2.5 text-balance">
-          <span className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 inline-flex items-center justify-center shrink-0">
-            <Lightbulb size={19} aria-hidden="true" />
-          </span>
-          <span>Nota Ringkasan Visual</span>
-        </h2>
-        <div className="space-y-8 divide-y divide-slate-100 [&>div:not(:first-child)]:pt-8">
-          {quick.map((q, i) => <QuickNote key={i} q={q} theme={theme} showTitle />)}
-        </div>
-        <p className="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-500">
-          Perlukan teks penuh dan rajah asal? Tekan butang <b>Muat Turun Nota PDF Penuh</b> di bawah.
-        </p>
-      </section>
+      {quick.length > 0 && (
+        <section className="s3-reveal rounded-3xl border border-slate-200 bg-white p-5 md:p-7 shadow-sm">
+          <h2 className="text-xl md:text-2xl font-black text-slate-900 mb-5 flex items-center gap-2.5 text-balance">
+            <span className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 inline-flex items-center justify-center shrink-0">
+              <Lightbulb size={19} aria-hidden="true" />
+            </span>
+            <span>Nota Ringkasan Visual</span>
+          </h2>
+          <div className="space-y-8 divide-y divide-slate-100 [&>div:not(:first-child)]:pt-8">
+            {quick.map((q, i) => <QuickNote key={i} q={q} theme={theme} showTitle />)}
+          </div>
+          <p className="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-500">
+            Perlukan fail PDF rasmi asal JTM? Tekan butang <b>Muat Turun Nota PDF Penuh</b> di bawah.
+          </p>
+        </section>
+      )}
+      {full.length > 0 && <FullSubtopicAccordion sections={full} theme={theme} />}
     </div>
   );
 }

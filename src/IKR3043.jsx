@@ -337,17 +337,97 @@ function IntroNotes() {
       </div>
 
       <div className="grid sm:grid-cols-3 gap-4">
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-          <p className="font-black text-slate-900">Data</p>
-          <p className="text-sm text-slate-600 mt-1">Maklumat yang dihantar antara peranti.</p>
+        <div
+          className="rounded-2xl border p-5 space-y-2.5"
+          style={{ backgroundColor: 'rgba(14, 165, 233, 0.08)', borderColor: 'rgba(56, 189, 248, 0.35)' }}
+        >
+          <span
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(56, 189, 248, 0.18)', color: '#38bdf8' }}
+            aria-hidden="true"
+          >
+            <Share2 size={20} />
+          </span>
+          <p className="font-black text-base text-slate-900">Data &amp; Paket</p>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Maklumat digital seperti teks, gambar, video atau fail yang dipecahkan kepada paket untuk dihantar antara peranti.
+          </p>
+          <span className="inline-block text-[11px] font-bold px-2.5 py-1 rounded-md border" style={{ backgroundColor: 'rgba(56, 189, 248, 0.12)', borderColor: 'rgba(56, 189, 248, 0.3)', color: '#7dd3fc' }}>
+            Contoh: Fail PDF, emel, paket TCP/IP
+          </span>
         </div>
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-          <p className="font-black text-slate-900">Sumber</p>
-          <p className="text-sm text-slate-600 mt-1">Contohnya fail, pencetak, internet dan perkhidmatan server.</p>
+
+        <div
+          className="rounded-2xl border p-5 space-y-2.5"
+          style={{ backgroundColor: 'rgba(139, 92, 246, 0.08)', borderColor: 'rgba(167, 139, 250, 0.35)' }}
+        >
+          <span
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(167, 139, 250, 0.18)', color: '#a78bfa' }}
+            aria-hidden="true"
+          >
+            <Server size={20} />
+          </span>
+          <p className="font-black text-base text-slate-900">Sumber Kongsi</p>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Aset dan perkhidmatan yang dikongsi bersama oleh ramai pengguna dalam satu rangkaian supaya kos lebih jimat.
+          </p>
+          <span className="inline-block text-[11px] font-bold px-2.5 py-1 rounded-md border" style={{ backgroundColor: 'rgba(167, 139, 250, 0.12)', borderColor: 'rgba(167, 139, 250, 0.3)', color: '#c4b5fd' }}>
+            Contoh: Server fail, pencetak, internet
+          </span>
         </div>
-        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-          <p className="font-black text-slate-900">Peranti</p>
-          <p className="text-sm text-slate-600 mt-1">Peralatan yang menghantar, menerima atau mengurus trafik rangkaian.</p>
+
+        <div
+          className="rounded-2xl border p-5 space-y-2.5"
+          style={{ backgroundColor: 'rgba(16, 185, 129, 0.08)', borderColor: 'rgba(52, 211, 153, 0.35)' }}
+        >
+          <span
+            className="w-10 h-10 rounded-xl flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(52, 211, 153, 0.18)', color: '#34d399' }}
+            aria-hidden="true"
+          >
+            <Router size={20} />
+          </span>
+          <p className="font-black text-base text-slate-900">Peranti Rangkaian</p>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Perkakasan perantaraan yang menghantar, menerima, menapis dan menghalakan trafik antara pengguna dengan server.
+          </p>
+          <span className="inline-block text-[11px] font-bold px-2.5 py-1 rounded-md border" style={{ backgroundColor: 'rgba(52, 211, 153, 0.12)', borderColor: 'rgba(52, 211, 153, 0.3)', color: '#6ee7b7' }}>
+            Contoh: Suis L2, router, firewall, AP
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-6 shadow-sm space-y-4">
+        <h4 className="font-black text-slate-900 text-base flex items-center gap-2">
+          <Network size={19} className="text-cyan-500" aria-hidden="true" />
+          <span>Aliran Komunikasi Asas Dalam Rangkaian</span>
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { step: '1', icon: Laptop, title: 'Pengirim (Client)', desc: 'PC atau telefon menjana data untuk dihantar.', color: '#38bdf8' },
+            { step: '2', icon: Plug, title: 'Medium Penghantaran', desc: 'Kabel UTP/fiber atau gelombang Wi-Fi membawa isyarat.', color: '#a78bfa' },
+            { step: '3', icon: Router, title: 'Peranti Teras', desc: 'Suis dan router menentukan laluan terpantas ke destinasi.', color: '#34d399' },
+            { step: '4', icon: Server, title: 'Penerima (Server/PC)', desc: 'Menerima paket dan menyusun semula maklumat asal.', color: '#fbbf24' },
+          ].map(({ step, icon: StepIcon, title, desc, color }) => (
+            <div
+              key={step}
+              className="rounded-xl border p-3.5 flex flex-col gap-2"
+              style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)', borderColor: `${color}55` }}
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: color, color: '#0f172a' }}
+                >
+                  {step}
+                </span>
+                <StepIcon size={17} style={{ color }} aria-hidden="true" />
+                <span className="font-black text-xs sm:text-sm" style={{ color: '#f1f5f9' }}>{title}</span>
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: '#cbd5e1' }}>{desc}</p>
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -24,7 +24,7 @@ const BOARD_DATA = {
     subtitle: 'Ringkasan padat cara cahaya bergerak dalam gentian, bezakan SMF dengan MMF, dan langkah splicing.',
     concepts: [
       { title: 'Core & Cladding', sub: 'Laluan Cahaya', icon: Layers, tone: 'cyan', art: 'fiber-tir', desc: 'Cahaya bergerak dalam core kaca dan dipantulkan balik oleh cladding (125 um) supaya isyarat tak bocor.', tag: 'Core: 9 / 50 / 62.5 um' },
-      { title: 'Fusion Splicing', sub: 'Cantuman Kekal', icon: Zap, tone: 'amber', photoKey: 'splicing', desc: 'Dua hujung kaca dicairkan dengan electric arc sampai bercantum rapat. Loss sangat rendah.', tag: 'Loss tipikal <= 0.1 dB' },
+      { title: 'Fusion Splicing', sub: 'Cantuman Kekal', icon: Zap, tone: 'amber', photoKey: 'splicing', desc: 'Dua hujung kaca dicairkan dengan percikan arka elektrik (electric arc) sampai bercantum rapat. Kehilangan isyarat sangat kecil.', tag: 'Loss tipikal <= 0.1 dB' },
       { title: 'OTDR & VFL', sub: 'Alat Uji Fiber', icon: Activity, tone: 'violet', art: 'otdr-vfl', desc: 'VFL guna laser merah untuk nampak patah dekat. OTDR baca graf jarak untuk kesan splice dan rosak.', tag: '1310 / 1550 nm' },
     ],
     compare: [
@@ -64,7 +64,7 @@ const BOARD_DATA = {
     subtitle: 'Faham beza jalur 2.4 GHz vs 5 GHz, pilih saluran tak bertindih dan kunci Wi-Fi dengan EAP.',
     concepts: [
       { title: '2.4 GHz vs 5 GHz', sub: 'Liputan vs Kelajuan', icon: Wifi, tone: 'teal', art: 'wifi-bands', desc: '2.4 GHz tembus dinding lebih jauh. 5 GHz lebih laju dan kurang sesak, tapi jarak lebih pendek.', tag: '2.4 GHz: Saluran 1, 6, 11' },
-      { title: 'Antena & Kuasa Tx', sub: 'Kawalan Isyarat', icon: Radio, tone: 'cyan', photoKey: 'antenna', desc: 'Arah antena dan tetapan Tx Power menentukan sejauh mana isyarat sampai tanpa mengganggu AP sebelah.', tag: 'Elak dead zone' },
+      { title: 'Antena & Kuasa Tx', sub: 'Kawalan Isyarat', icon: Radio, tone: 'cyan', photoKey: 'antenna', desc: 'Antena omnidirectional sebar semua arah; directional fokus satu arah. Laras kuasa Tx supaya tak mengganggu AP sebelah.', tag: 'Elak zon mati' },
       { title: 'EAP (802.1X)', sub: 'Log Masuk Individu', icon: KeyRound, tone: 'violet', art: 'eap-radius', desc: 'Setiap pengguna ada akaun sendiri yang disahkan oleh server RADIUS. Lebih selamat daripada satu kata laluan berkongsi.', tag: 'WPA2 / WPA3-Enterprise' },
     ],
     compare: [
@@ -105,7 +105,7 @@ const BOARD_DATA = {
     concepts: [
       { title: 'Jadual MAC', sub: 'Kerja Teras Suis', icon: Cpu, tone: 'amber', photoKey: 'switch', desc: 'Suis baca MAC sumber dalam frame dan simpan dalam jadual. Data dihantar terus ke port destinasi sahaja.', tag: 'Cekap daripada hub' },
       { title: 'VLAN (802.1Q)', sub: 'Pecah Segmen LAN', icon: Network, tone: 'blue', art: 'vlan-switch', desc: 'Satu suis fizikal boleh dibahagi kepada beberapa kumpulan logik (contoh: Kewangan dan Operasi).', tag: 'IEEE 802.1Q Tag' },
-      { title: 'STP & Port Security', sub: 'Elak Gelung & Banjir', icon: Lock, tone: 'emerald', photoKey: 'networkcore', desc: 'STP sekat gelung kabel supaya tak berlaku broadcast storm. Port Security hadkan bilangan MAC pada port.', tag: 'Mod lalai: shutdown' },
+      { title: 'STP & Port Security', sub: 'Elak Gelung & Banjir', icon: Lock, tone: 'emerald', photoKey: 'networkcore', desc: 'STP sekat gelung kabel supaya trafik berulang (broadcast storm) tak lumpuhkan suis. Port Security hadkan bilangan MAC pada port.', tag: 'Mod lalai: shutdown' },
     ],
     compare: [
       { title: 'Access Port', sub: '1 VLAN Sahaja', badge: 'Untuk PC / AP', icon: Cable, tone: 'emerald', photoKey: 'patchcable', points: ['Sambung terus ke PC, pencetak atau telefon IP.', 'Tiada tag 802.1Q pada frame.', 'Arahan: switchport mode access.'] },
@@ -124,7 +124,7 @@ const BOARD_DATA = {
     subtitle: 'Bagaimana router pilih jalan terbaik antara subnet guna jadual laluan dan nilai AD.',
     concepts: [
       { title: 'Senibina Router', sub: 'LAN, WAN & Console', icon: Router, tone: 'indigo', photoKey: 'router', desc: 'Ada CPU, memori, port LAN/WAN dan port console untuk konfigurasi terus melalui kabel.', tag: 'show ip interface brief' },
-      { title: 'Path Determination', sub: 'Longest Match', icon: Shuffle, tone: 'cyan', art: 'router-path', desc: 'Router semak jadual laluan dan pilih prefix paling panjang yang sepadan dengan IP destinasi.', tag: 'show ip route' },
+      { title: 'Path Determination', sub: 'Alamat Paling Tepat', icon: Shuffle, tone: 'cyan', art: 'router-path', desc: 'Router semak jadual laluan dan pilih alamat laluan paling khusus (longest prefix match) yang sepadan dengan IP destinasi.', tag: 'show ip route' },
       { title: 'Nilai AD', sub: 'Siapa Paling Dipercayai', icon: Scale, tone: 'amber', art: 'router-path', desc: 'Lagi rendah nilai AD, lagi utama laluan itu: Connected (0), Static (1), OSPF (110), RIP (120).', tag: 'Rendah = diutamakan' },
     ],
     compare: [
@@ -143,7 +143,7 @@ const BOARD_DATA = {
     title: 'Server, RAID & Virtualisasi',
     subtitle: 'Gabung cakera dengan RAID untuk tahan rosak, dan jalankan banyak VM atas satu server fizikal.',
     concepts: [
-      { title: 'Storan RAID', sub: 'Perlindungan Cakera', icon: HardDrive, tone: 'cyan', art: 'raid-storage', desc: 'RAID 0 lajukan baca/tulis, RAID 1 cerminkan data, RAID 5 guna pariti. Tapi backup tetap wajib.', tag: 'RAID bukan backup' },
+      { title: 'Storan RAID', sub: 'Perlindungan Cakera', icon: HardDrive, tone: 'cyan', art: 'raid-storage', desc: 'RAID 0 lajukan baca/tulis, RAID 1 buat salinan kembar, RAID 5 guna data pemulihan (pariti). Backup tetap wajib.', tag: 'RAID bukan backup' },
       { title: 'Virtualisasi (VM)', sub: 'Jimat Perkakasan', icon: Layers, tone: 'violet', photoKey: 'virtualbox', desc: 'Satu server fizikal boleh jalankan beberapa OS berbeza serentak guna hypervisor.', tag: 'Type 1 vs Type 2' },
       { title: 'Kuasa & Penyejukan', sub: 'Operasi 24/7', icon: Zap, tone: 'emerald', photoKey: 'serverrack3', desc: 'Dual PSU dan UPS pastikan server terus hidup walaupun satu bekalan kuasa terputus.', tag: 'Ujian fungsian & suhu' },
     ],
@@ -244,7 +244,7 @@ const BOARD_DATA = {
     subtitle: 'Tutup servis tak perlu, jaga 5 rukun keselamatan dan lindungi rangkaian dari manusia, proses serta teknologi.',
     concepts: [
       { title: '5 Rukun Keselamatan', sub: 'Asas Perlindungan', icon: ShieldCheck, tone: 'rose', art: 'security-hardening', desc: 'Kerahsiaan, Integriti, Ketersediaan, Pengesahan dan Bukan Penafian. Semua saling melengkapi.', tag: 'PDPA & ISO/IEC 27001' },
-      { title: 'Tutup Pintu Serangan', sub: 'Attack Surface', icon: ShieldAlert, tone: 'amber', art: 'firewall-dmz', desc: 'Matikan servis dan port tak guna, tukar kata laluan lalai dan pasang patch secepat mungkin.', tag: 'Kerja berterusan' },
+      { title: 'Tutup Pintu Serangan', sub: 'Attack Surface', icon: ShieldAlert, tone: 'amber', art: 'firewall-dmz', desc: 'Tutup servis dan port tak guna untuk kecilkan pintu masuk terbuka bagi penggodam. Tukar kata laluan asal dan pasang kemas kini.', tag: 'Kerja berterusan' },
       { title: '2FA & RBAC', sub: 'Kawalan Akses', icon: KeyRound, tone: 'violet', art: 'eap-radius', desc: 'Gandingkan kata laluan dengan kod telefon/biometrik (2FA) dan beri akses ikut jawatan sahaja (RBAC).', tag: 'Manusia · Proses · Tech' },
     ],
     compare: [
@@ -283,7 +283,7 @@ const BOARD_DATA = {
     title: 'IPv4, VLSM, IPv6 & Keselamatan End Node',
     subtitle: 'Kira subnet guna logik AND, faham migrasi ke IPv6 dan kukuhkan keselamatan komputer pengguna.',
     concepts: [
-      { title: 'IPv4 & VLSM', sub: '32-bit & Logik AND', icon: Network, tone: 'violet', art: 'ipv4-ipv6-endnode', desc: 'Subnet mask asingkan network dan host. Operasi AND cari alamat rangkaian; VLSM elak pembaziran IP.', tag: 'Mulakan subnet terbesar' },
+      { title: 'IPv4 & VLSM', sub: '32-bit & Logik AND', icon: Network, tone: 'violet', art: 'ipv4-ipv6-endnode', desc: 'Subnet mask pisahkan bahagian rangkaian dan peranti. Kiraan binari AND cari alamat rangkaian; VLSM elak pembaziran IP.', tag: 'Mulakan subnet terbesar' },
       { title: 'IPv6 (128-bit)', sub: 'Ruang Alamat Luas', icon: Globe, tone: 'cyan', art: 'ipv4-ipv6-endnode', desc: 'Selesaikan kekurangan alamat IPv4. Guna unicast, multicast dan anycast (tiada broadcast).', tag: 'Tak perlu NAT' },
       { title: 'Hardening End Node', sub: 'Lindungi PC Klien', icon: ShieldCheck, tone: 'emerald', art: 'security-hardening', desc: 'Pastikan OS pengguna sentiasa dikemas kini, antivirus aktif dan akses luar yang pelik disekat.', tag: 'Tutup celah awal' },
     ],
@@ -352,7 +352,13 @@ function ModuleDiagramSvg({ moduleCode }) {
 
   const wrap = (ariaLabel, content, vb = '0 0 760 220') => (
     <div className="rounded-2xl border border-slate-700/80 bg-[#0b1224] p-4 overflow-x-auto">
-      <svg viewBox={vb} className="w-full min-w-[560px] h-auto block" role="img" aria-label={ariaLabel}>
+      <svg
+        viewBox={vb}
+        className="w-full min-w-[560px] h-auto block"
+        style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}
+        role="img"
+        aria-label={ariaLabel}
+      >
         {defs}
         {content}
       </svg>
@@ -362,7 +368,13 @@ function ModuleDiagramSvg({ moduleCode }) {
   if (moduleCode === 'IKR3033') {
     return (
       <div className="rounded-2xl border border-slate-700/80 bg-[#0b1224] p-4 overflow-x-auto">
-        <svg viewBox="0 0 720 260" className="w-full min-w-[520px] h-auto block" role="img" aria-label="Rajah potongan memanjang kabel gentian optik lima lapisan">
+        <svg
+          viewBox="0 0 720 260"
+          className="w-full min-w-[520px] h-auto block"
+          style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}
+          role="img"
+          aria-label="Rajah potongan memanjang kabel gentian optik lima lapisan"
+        >
           <defs>
             <linearGradient id="fb-jacket" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#475569" />
@@ -703,7 +715,7 @@ export default function ModuleVisualBoard({ moduleCode, sectionIdx = 0, sectionT
               role="tab"
               aria-selected={active}
               onClick={() => setTab(id)}
-              className={`relative inline-flex items-center gap-2 min-h-[42px] px-4 py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              className={`relative inline-flex items-center gap-2 min-h-[42px] px-4 py-1.5 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 active
                   ? 'border-indigo-500 text-white shadow-sm'
                   : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-400'
@@ -738,7 +750,10 @@ export default function ModuleVisualBoard({ moduleCode, sectionIdx = 0, sectionT
             <div className="space-y-5">
               <StepFlowGrid steps={data.steps} tone={data.tone === 'red' || data.tone === 'rose' ? 'rose' : data.tone === 'amber' ? 'amber' : data.tone === 'violet' ? 'violet' : 'emerald'} />
               <div className="space-y-2">
-                <p className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <p
+                  className="text-xs font-semibold text-slate-500 flex items-center gap-1.5"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
                   <Network size={14} aria-hidden="true" /> Rajah Aliran {moduleCode}
                 </p>
                 <ModuleDiagramSvg moduleCode={moduleCode} />

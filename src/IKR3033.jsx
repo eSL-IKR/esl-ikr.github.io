@@ -6,6 +6,8 @@ import { NoteToolbar, NoteBottomNav, useCliCopyEnhancer } from './mastery/NoteEn
 import { computeModuleMastery, loadMasteryStore } from './mastery/masteryEngine';
 import { isAdminActive } from './mastery/adminMode.js';
 import FiberAnatomyLab from './components/FiberAnatomyLab';
+import FiberCrossSectionCard from './components/FiberCrossSectionCard';
+import OtdrTraceLab from './components/OtdrTraceLab';
 import {
   Activity,
   AlertTriangle,
@@ -717,14 +719,6 @@ function BasicNotes() {
 }
 
 function StructureNotes() {
-  const layers = [
-    { key: 'core', label: 'Core (Teras)', color: 'bg-cyan-200', text: 'text-cyan-900', size: 'w-14 h-14' },
-    { key: 'cladding', label: 'Cladding (Salutan)', color: 'bg-blue-300', text: 'text-blue-900', size: 'w-24 h-24' },
-    { key: 'coating', label: 'Primary Coating', color: 'bg-amber-300', text: 'text-amber-900', size: 'w-32 h-32' },
-    { key: 'buffer', label: 'Buffer / Penebat', color: 'bg-orange-300', text: 'text-orange-900', size: 'w-40 h-40' },
-    { key: 'jacket', label: 'Outer Jacket', color: 'bg-slate-400', text: 'text-slate-900', size: 'w-48 h-48' },
-  ];
-
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       <InfoCard title="Struktur Asas Gentian Optik" icon={Layers}>
@@ -732,28 +726,8 @@ function StructureNotes() {
         <p className="mt-3">Kabel gentian optik terdiri daripada beberapa lapisan yang direka untuk memastikan penghantaran cahaya yang efisien, perlindungan fizikal, dan ketahanan terhadap persekitaran.</p>
       </InfoCard>
 
-      {/* Rajah potongan rentas */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-8 shadow-sm">
-        <h3 className="font-black text-slate-900 text-lg mb-1 flex items-center gap-2"><Crosshair size={20} className="text-cyan-600" /> Rajah Potongan Rentas Kabel Fiber Optik</h3>
-        <p className="text-sm text-slate-500 mb-6">Infografik: Struktur Fiber dari Dalam ke Luar</p>
-        <div className="flex flex-col lg:flex-row items-center gap-8">
-          <div className="relative w-56 h-56 shrink-0 flex items-center justify-center">
-            {[...layers].reverse().map((layer) => (
-              <div key={layer.key} className={`absolute rounded-full ${layer.color} ${layer.size} flex items-center justify-center`} />
-            ))}
-            <span className="relative z-10 text-[10px] font-black text-cyan-900 bg-white/70 rounded-full px-2 py-1">CORE</span>
-          </div>
-          <div className="flex-1 w-full space-y-2">
-            {layers.map((layer, i) => (
-              <div key={layer.key} className="flex items-center gap-3">
-                <span className={`w-4 h-4 rounded-full ${layer.color} shrink-0`} />
-                <ArrowLeftRight size={14} className="text-slate-300 shrink-0" />
-                <span className="text-sm font-bold text-slate-800">{i + 1}. {layer.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      {/* Rajah potongan rentas kreatif & berwarna terang */}
+      <FiberCrossSectionCard />
 
       {/* a. Core */}
       <InfoCard title="a. Teras (Core)" icon={Lightbulb}>
@@ -1391,21 +1365,8 @@ function OtdrNotes() {
         </ul>
       </div>
 
-      {/* Trace visual */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-8 shadow-sm">
-        <h4 className="font-black text-slate-900 mb-1">Contoh Ilustrasi Trace OTDR</h4>
-        <p className="text-xs text-slate-500 mb-5">Paksi-Y: kehilangan isyarat (dB) &nbsp;•&nbsp; Paksi-X: jarak (km)</p>
-        <div className="relative h-40 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden">
-          <svg viewBox="0 0 400 120" className="w-full h-full" preserveAspectRatio="none">
-            <polyline points="0,20 60,24 60,20 140,32 140,26 220,40 220,60 260,66 400,100" fill="none" stroke="#0891b2" strokeWidth="2.5" className="fiber-dash" pathLength="420" />
-          </svg>
-          <span className="absolute left-1 top-2 text-[9px] font-black text-slate-500">Start</span>
-          <span className="absolute left-[14%] top-2 text-[9px] font-black text-cyan-700">Connector</span>
-          <span className="absolute left-[34%] top-6 text-[9px] font-black text-cyan-700">Splice</span>
-          <span className="absolute left-[54%] top-12 text-[9px] font-black text-amber-700 bg-amber-50 border border-amber-300 rounded px-1.5 py-0.5">Loss Event</span>
-          <span className="absolute right-1 bottom-2 text-[9px] font-black text-slate-500">End of Fiber</span>
-        </div>
-      </div>
+      {/* Trace visual interaktif dengan foto perkakasan sebenar */}
+      <OtdrTraceLab />
 
       <InfoCard title="Cara Membaca Trace" icon={Search}>
         <ol className="space-y-2.5 list-decimal pl-5 text-sm">

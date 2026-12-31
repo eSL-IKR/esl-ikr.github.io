@@ -248,7 +248,70 @@ export const photoSources = {
   "bmon": {
     "filename": "Bmon-expanded.png",
     "subject": "Perisian pemantauan bandwidth bmon"
+  },
+  "art-topology": {
+    "conceptArt": "router-path",
+    "subject": "Ilustrasi aliran rangkaian dan penghalaan"
+  },
+  "art-heatmap": {
+    "conceptArt": "site-survey-heatmap",
+    "subject": "Ilustrasi pelan liputan Wi-Fi dan tinjauan tapak"
+  },
+  "art-ipv6": {
+    "conceptArt": "ipv4-ipv6-endnode",
+    "subject": "Ilustrasi pengalamatan IPv4, IPv6 dan nod akhir"
   }
+};
+export const beginnerPhotoTips = {
+  "cpu": "CPU ialah otak komputer. Sebelum pasang, perhatikan bentuk soket dan arah segitiga kecil supaya pin tidak bengkok.",
+  "mb": "Papan induk menyambung semua komponen (CPU, RAM, storan dan kad grafik) supaya boleh bertukar data.",
+  "ram": "RAM ialah meja kerja sementara. Bila komputer ditutup, isi RAM hilang; jangan paksa masuk jika takuk tak sama.",
+  "ssd": "SSD tiada piring berpusing jadi komputer hidup jauh lebih pantas berbanding HDD lama.",
+  "psu": "PSU tukar kuasa dinding kepada kuasa selamat untuk papan induk. Jangan buka sarung PSU kerana voltan tinggi kekal di dalam.",
+  "cooler2": "Kipas dan heatsink buang haba dari CPU supaya komputer tak jadi perlahan atau terpadam sendiri.",
+  "virtualbox": "Mesin maya (VM) membolehkan anda cuba sistem operasi lain dalam satu komputer tanpa format cakera sebenar.",
+  "keyboard": "Peranti input asas untuk menaip arahan CLI, menguji pintasan BIOS atau membaiki konfigurasi sistem.",
+  "fiber": "Kabel gentian optik bawa data guna cahaya, bukan elektrik. Jadi ia lebih laju dan tak terganggu oleh renjatan elektrik.",
+  "fiber2": "Hujung penyambung fiber mesti sentiasa bersih. Habuk sehalus pun boleh halang laluan cahaya dan kurangkan isyarat.",
+  "fiberpatch": "Kotak sambungan ini melindungi cantuman kaca fiber supaya tak terlipat tajam atau putus bila kabel ditarik.",
+  "splicer": "Mesin fusion splicer guna percikan arka elektrik untuk cairkan dan cantum dua hujung kaca fiber jadi satu.",
+  "splicer2": "Selepas kaca dicantum, sarung tiub pelindung (sleeve) dan panaskan supaya sambungan kuat serta tak patah.",
+  "splicing": "Kedua-dua hujung kaca perlu dipotong tepat 90 darjah dulu sebelum masuk mesin supaya cahaya lalu terus tanpa bocor.",
+  "networkrack": "Rak 19 inci susun semua suis, router dan panel secara kemas. Letak barang paling berat (UPS) di bahagian bawah sekali.",
+  "cablingrack": "Kabel yang diikat kemas dan dilabel bantu juruteknik cari masalah dalam beberapa minit tanpa perlu cabut kabel satu-satu.",
+  "patchpanel": "Semua kabel dari dinding tamat di belakang patch panel, kemudian disambung ke suis guna kabel pendek di hadapan.",
+  "patchback": "Perhatikan label nombor port di belakang panel. Satu format label seragam jimatkan banyak masa bila buat pembaikan.",
+  "networkcable": "Setiap kabel Ethernet yang dicucuk ke suis ada lampu LED. Hijau berkelip bermakna data sedang bergerak.",
+  "networkport": "Semak klip plastik RJ45 tidak patah supaya kabel sentiasa rapat dalam port dan sambungan tak mudah putus.",
+  "switch": "Suis menyambungkan banyak PC dalam satu bilik atau makmal. Ia hantar data terus ke PC yang betul ikut alamat MAC.",
+  "router": "Router ialah jambatan antara rangkaian bilik anda (LAN) dengan internet luar (WAN). Ia pilih laluan paling sesuai.",
+  "router2": "Router Wi-Fi gabung fungsi penghala dan pemancar tanpa wayar. Tukar kata laluan admin lalai sebaik sahaja siap pasang.",
+  "console": "Kabel console disambung terus dari laptop ke peranti baru bila tiada alamat IP lagi atau bila sambungan rangkaian putus.",
+  "firewall": "Firewall macam pengawal keselamatan pintu. Ia periksa setiap data masuk dan keluar ikut peraturan yang ditetapkan.",
+  "firewallrack": "Dalam organisasi besar, firewall diletak antara internet luar dengan rangkaian dalaman supaya pelayan staf selamat.",
+  "networkcore": "Bahagian teras menyambung semua suis dan router utama. Kegagalan di sini boleh menjejaskan seluruh bangunan.",
+  "ap": "Access Point (AP) ialah pintu masuk Wi-Fi yang menyambung telefon dan laptop ke rangkaian kabel melalui udara.",
+  "ap2": "Pasang AP di tempat tinggi (siling) tanpa terlindung oleh dinding konkrit atau almari besi supaya isyarat lebih rata.",
+  "antenna": "Antena omnidirectional sebar isyarat ke semua arah; antena directional fokus ke satu arah untuk jarak lebih jauh.",
+  "server": "Pelayan (server) sentiasa hidup 24 jam untuk layan fail, laman web dan akaun pengguna secara serentak.",
+  "serverrack": "Susun server ikut saiz unit (U) dan biarkan ruang aliran udara sejuk masuk dari depan dan haba keluar dari belakang.",
+  "serverrack2": "Setiap server biasanya ada dua bekalan kuasa (dual PSU) supaya kekal hidup walaupun satu sumber elektrik terputus.",
+  "serverrack3": "UPS di bahagian bawah beri masa selamat untuk tutup server dengan betul apabila bekalan elektrik utama terputus.",
+  "storage": "Storan rak gabung banyak cakera keras menggunakan RAID supaya data tak hilang walaupun satu cakera rosak.",
+  "cooler": "Server bekerja tanpa henti, jadi kipas laju dan bilik berhawa dingin (sekitar 21 hingga 24 C) elak komponen rosak panas.",
+  "terminal": "Terminal Linux tempat pentadbir taip arahan pantas untuk hidupkan servis, semak IP dan baca log ralat.",
+  "zabbix": "Dashboard pemantauan tunjuk graf suhu, CPU dan status sambungan supaya masalah dikesan sebelum pengguna mengadu.",
+  "nagios": "Alat pemantauan hantar amaran automatik bila suis, router atau pelayan tiba-tiba berhenti bertindak balas.",
+  "bmon": "Perisian ini tunjuk berapa laju data masuk dan keluar pada port supaya senang kesan trafik yang sesak.",
+  "nas": "NAS ialah kotak storan berkongsi dalam rangkaian. Semua staf boleh simpan dan capai fail mengikut hak akses masing-masing.",
+  "nas2": "Bahagian dalam NAS muatkan beberapa cakera keras yang boleh diganti bila rosak tanpa padamkan keseluruhan storan.",
+  "nas3": "Simpan salinan sandaran (backup) di tempat berasingan juga kerana RAID tidak melindungi daripada fail tersalah padam.",
+  "admin": "Pentadbir rangkaian simpan rekod perubahan, alamat IP dan nombor siri supaya kerja baik pulih cepat dan teratur.",
+  "technician": "Masa cari masalah, mulakan dengan semakan mudah dulu: kabel tercabut ke tak, lampu LED menyala ke tak, baru semak tetapan.",
+  "servertech": "Bila buat penyelenggaraan rak, bawa laptop dengan kabel console dan catat setiap perubahan yang dibuat.",
+  "art-topology": "Ilustrasi ini tunjuk macam mana data bergerak dari PC melalui suis dan router ke rangkaian lain mengikut laluan terbaik.",
+  "art-heatmap": "Warna hijau bermakna isyarat Wi-Fi kuat (-50 hingga -65 dBm). Kawasan merah atau kelabu ialah zon mati di sebalik dinding.",
+  "art-ipv6": "IPv6 (128-bit) dicipta kerana alamat IPv4 (32-bit) semakin habis. Ia tak perlukan NAT dan tak guna trafik broadcast."
 };
 export const photoModules = {
   "IKR3013": [
@@ -273,8 +336,8 @@ export const photoModules = {
   ],
   "IKR3043": [
     "networkrack",
-    "netlayout",
-    "nettopology",
+    "art-topology",
+    "cablingrack",
     "switch",
     "router",
     "console",
@@ -292,11 +355,11 @@ export const photoModules = {
     "antenna"
   ],
   "IKR3082": [
-    "netlayout",
+    "patchback",
     "networkrack",
     "technician",
-    "nettopology",
-    "netdiagram",
+    "art-topology",
+    "cablingrack",
     "admin",
     "console",
     "servertech"
@@ -315,11 +378,11 @@ export const photoModules = {
     "networkcore",
     "serverrack",
     "router",
-    "nettopology",
+    "art-topology",
     "networkcable",
     "console",
     "networkrack",
-    "netdiagram"
+    "patchpanel"
   ],
   "IKR3093": [
     "server",
@@ -362,14 +425,14 @@ export const photoModules = {
     "servertech"
   ],
   "IKR3122": [
-    "netlayout",
+    "art-heatmap",
     "technician",
     "ap",
     "antenna",
     "router2",
     "networkrack",
     "cablingrack",
-    "nettopology"
+    "ap2"
   ],
   "IKR3143": [
     "firewall",
@@ -390,8 +453,8 @@ export const photoModules = {
   "IKR3163": [
     "technician",
     "networkrack",
-    "nettopology",
-    "netdiagram",
+    "art-ipv6",
+    "art-topology",
     "router",
     "servertech"
   ]

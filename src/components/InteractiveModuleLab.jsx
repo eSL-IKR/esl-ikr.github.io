@@ -44,7 +44,7 @@ const MODULE_LABS = {
     title: 'Susunan Peranti Dalam Rak Pelayan',
     subtitle: 'Dari bahagian atas ke tapak rak. Lerai untuk faham posisi U dan aliran udara.',
     layers: [
-      { id: 'patch', short: 'Patch Panel', tag: 'Atas (Bahagian Kabel)', color: '#38bdf8', icon: Cable, role: 'Titik terminasi kabel dari dinding sebelum disambung ke port suis guna patch cord pendek.', clue: 'Berada paling atas untuk kemaskan semua kabel dari siling atau lantai.' },
+      { id: 'patch', short: 'Patch Panel', tag: 'Atas (Bahagian Kabel)', color: '#38bdf8', icon: Cable, role: 'Tempat sambungan hujung kabel dari dinding sebelum dihubungkan ke port suis guna kabel pendek.', clue: 'Berada paling atas untuk kemaskan semua kabel dari siling atau lantai.' },
       { id: 'switch', short: 'Suis Lapisan 2', tag: 'Tengah Atas', color: '#22d3ee', icon: Network, role: 'Hubungkan PC, pencetak dan AP dalam LAN berdasarkan alamat MAC.', clue: 'Banyak port RJ45 di bawah patch panel untuk agihan LAN.' },
       { id: 'router', short: 'Router & Firewall', tag: 'Tengah', color: '#a855f7', icon: Router, role: 'Halakan trafik antara subnet dan tapis paket bahaya dari WAN/internet.', clue: 'Mengawal laluan ke internet dan keselamatan perimeter.' },
       { id: 'server', short: 'Pelayan (Server)', tag: 'Tengah Bawah', color: '#34d399', icon: Server, role: 'Jalankan servis rangkaian, fail kongsi dan VM dengan aliran udara hadapan ke belakang.', clue: 'Peranti besar dan agak berat yang menyimpan servis serta data.' },
@@ -92,7 +92,7 @@ const MODULE_LABS = {
       { id: 'conn', short: 'Connected (AD 0)', tag: 'Keutamaan Tertinggi', color: '#34d399', icon: Cable, role: 'Subnet yang bersambung terus pada antaramuka router. Nilai AD paling rendah.', clue: 'Laluan paling dipercayai kerana kabel bersambung terus ke router.' },
       { id: 'stat', short: 'Static Route (AD 1)', tag: 'Manual Pentadbir', color: '#38bdf8', icon: Lock, role: 'Laluan yang ditaip manual oleh pentadbir. Ringan dan tepat untuk rangkaian kecil.', clue: 'Lebih utama daripada OSPF dan RIP tetapi ditaip secara manual.' },
       { id: 'ospf', short: 'OSPF (AD 110)', tag: 'Dinamik Link-State', color: '#a855f7', icon: Scale, role: 'Protokol dinamik berskala besar yang mengira laluan terpantas secara automatik.', clue: 'Protokol dinamik piawai dengan nilai AD 110.' },
-      { id: 'rip', short: 'RIP (AD 120)', tag: 'Dinamik Hop Count', color: '#f59e0b', icon: Activity, role: 'Protokol lama berasaskan bilangan hop. Nilai AD lebih tinggi daripada OSPF.', clue: 'Keutamaan paling rendah antara keempat-empat laluan ini.' },
+      { id: 'rip', short: 'RIP (AD 120)', tag: 'Dinamik Kira Lompatan', color: '#f59e0b', icon: Activity, role: 'Protokol lama yang pilih laluan ikut bilangan lompatan router (hop count). Nilai AD lebih tinggi daripada OSPF.', clue: 'Keutamaan paling rendah antara keempat-empat laluan ini.' },
     ],
   },
   IKR3093: {
@@ -101,8 +101,8 @@ const MODULE_LABS = {
     subtitle: 'Dari perkakasan asas di bawah hingga beberapa mesin maya (VM) di atas.',
     layers: [
       { id: 'vm', short: 'Mesin Maya (VM)', tag: 'Lapisan Atas', color: '#a855f7', icon: Layers, role: 'Beberapa OS pelayan berbeza berjalan serentak dalam satu hos fizikal.', clue: 'Lapisan paling atas tempat OS tetamu dan aplikasi dijalankan.' },
-      { id: 'hyp', short: 'Hypervisor Type 1', tag: 'ESXi / Proxmox VE', color: '#38bdf8', icon: Server, role: 'Mengagih CPU, RAM dan rangkaian terus di atas perkakasan pelayan.', clue: 'Perisian bare-metal di antara perkakasan dengan mesin maya.' },
-      { id: 'raid', short: 'Storan RAID 1 / 5', tag: 'Tahan Rosak Cakera', color: '#34d399', icon: HardDrive, role: 'Cermin atau pariti melindungi data jika satu cakera rosak. Backup tetap wajib.', clue: 'Gabungan cakera untuk redudansi sebelum OS dipasang.' },
+      { id: 'hyp', short: 'Hypervisor Type 1', tag: 'ESXi / Proxmox VE', color: '#38bdf8', icon: Server, role: 'Dipasang terus atas perkakasan server untuk agih CPU, RAM dan rangkaian kepada mesin maya.', clue: 'Perisian dipasang terus atas perkakasan (bare-metal) di bawah mesin maya.' },
+      { id: 'raid', short: 'Storan RAID 1 / 5', tag: 'Tahan Rosak Cakera', color: '#34d399', icon: HardDrive, role: 'Salinan kembar atau data pemulihan (pariti) lindungi fail jika satu cakera rosak. Backup tetap wajib.', clue: 'Gabungan cakera untuk sandaran automatik sebelum OS dipasang.' },
       { id: 'hw', short: 'Perkakasan & Dual PSU', tag: 'Lapisan Tapak', color: '#f59e0b', icon: Zap, role: 'Casisi pelayan, kipas penyejuk dan dua bekalan kuasa untuk operasi 24/7.', clue: 'Komponen fizikal paling bawah yang membekalkan kuasa dan pemprosesan.' },
     ],
   },
@@ -159,7 +159,7 @@ const MODULE_LABS = {
       { id: 'i', short: 'Integriti', tag: 'Hash & Tandatangan', color: '#34d399', icon: ShieldCheck, role: 'Memastikan data tidak diubah secara senyap semasa dihantar atau disimpan.', clue: 'Dikesan guna nilai hash atau tandatangan digital.' },
       { id: 'a', short: 'Ketersediaan', tag: 'Backup & Anti-DoS', color: '#f59e0b', icon: DatabaseBackup, role: 'Sistem dan data sentiasa boleh dicapai oleh pengguna sah bila diperlukan.', clue: 'Mengelakkan gangguan perkhidmatan akibat kerosakan atau serangan DoS.' },
       { id: 'au', short: 'Pengesahan', tag: '2FA / MFA & RBAC', color: '#38bdf8', icon: KeyRound, role: 'Membuktikan identiti pengguna sebenar sebelum memberi akses mengikut peranan.', clue: 'Melibatkan kata laluan, biometrik atau kod 2FA.' },
-      { id: 'nr', short: 'Bukan Penafian', tag: 'Log Audit & Bukti', color: '#a855f7', icon: ClipboardCheck, role: 'Merekod setiap tindakan supaya pelaku tidak dapat menafikan transaksi.', clue: 'Bukti jejak audit siapa melakukan sesuatu perubahan.' },
+      { id: 'nr', short: 'Bukan Penafian', tag: 'Log Audit & Bukti', color: '#a855f7', icon: ClipboardCheck, role: 'Rekod bukti setiap tindakan supaya pelaku tak boleh menafikan perubahan yang dibuat.', clue: 'Jejak log audit yang tunjuk siapa melakukan sesuatu perubahan.' },
     ],
   },
   IKR3153: {

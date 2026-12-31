@@ -20,6 +20,7 @@ import TopicMasteryGate from './TopicMasteryGate';
 import { JtmPdfDownloadCard, JtmPdfDrawer } from '../components/ModuleNoteKit';
 import ModuleVisualBoard from '../components/ModuleVisualBoard';
 import Module3DStudio from '../components/Module3DStudio';
+import TopicFocusCards from '../components/TopicFocusCards';
 import { getJtmPdf } from '../data/jtmPdfLinks.js';
 import { getModule3dModels } from '../data/module3dCatalog.js';
 import { useAdminMode } from './adminMode.js';
@@ -45,6 +46,28 @@ export function useCliCopyEnhancer(containerRef, depKey) {
         div.dataset.eslPoints = '1';
         pointContainers.push(div);
       }
+    });
+
+    const subcardNodes = [];
+    const pickCategory = (txt) => {
+      const t = txt.toLowerCase();
+      if (/\b(data|maklumat|fail|paket|frame|bit)\b/.test(t)) return 'data';
+      if (/\b(sumber|server|pelayan|storan|raid|nas|cloud|backup|sandaran)\b/.test(t)) return 'server';
+      if (/\b(peranti|router|suis|switch|ap|antena|wifi|wireless|komputer|pc)\b/.test(t)) return 'device';
+      if (/\b(selamat|keselamatan|firewall|acl|vpn|eap|kunci|audit|polisi|privasi)\b/.test(t)) return 'shield';
+      if (/\b(kabel|port|fiber|patch|splic|otdr|topologi|connector|rj45)\b/.test(t)) return 'cable';
+      if (/\b(fungsi|bahan|saiz|parameter|langkah|proses|ujian|kaedah|formula)\b/.test(t)) return 'layers';
+      return 'point';
+    };
+    root.querySelectorAll('.grid > div').forEach((card) => {
+      if (card.closest('.sms-panel, .esl-lab-root, table, pre')) return;
+      const cls = String(card.className || '');
+      if (!/rounded-(lg|xl|2xl)/.test(cls) || !/\bborder\b/.test(cls)) return;
+      if (card.querySelector('svg')) return;
+      if (card.textContent.trim().length < 12) return;
+      if (card.dataset.eslSubcard) return;
+      card.dataset.eslSubcard = pickCategory(card.textContent.slice(0, 80));
+      subcardNodes.push(card);
     });
 
     const pres = root.querySelectorAll('pre');
@@ -102,6 +125,9 @@ export function useCliCopyEnhancer(containerRef, depKey) {
       root.classList.remove('esl-note-clarity');
       pointContainers.forEach((el) => {
         delete el.dataset.eslPoints;
+      });
+      subcardNodes.forEach((el) => {
+        delete el.dataset.eslSubcard;
       });
       cleanups.forEach((fn) => fn());
     };
@@ -335,6 +361,12 @@ export function NoteBottomNav({
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-4 sms-panel">
+      <TopicFocusCards
+        moduleCode={moduleCode}
+        topicTitle={activeSection?.title || ''}
+        sectionId={activeId}
+      />
+
       <JtmPdfDownloadCard
         moduleCode={moduleCode}
         compact

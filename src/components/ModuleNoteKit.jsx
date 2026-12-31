@@ -107,6 +107,17 @@ function resolveVisualMedia({ art, photoKey }) {
   if (!photoKey) return null;
   const entry = photoSources[photoKey];
   if (!entry) return null;
+  if (entry.conceptArt) {
+    return {
+      key: entry.conceptArt,
+      kind: 'art',
+      src: `${import.meta.env.BASE_URL}concept-art/${entry.conceptArt}.jpg`,
+      remoteSrc: null,
+      subject: entry.subject,
+      sourcePage: null,
+      credit: 'Ilustrasi Visual eSL-IKR',
+    };
+  }
   const slug = encodeURIComponent(entry.filename.replace(/ /g, '_'));
   return {
     key: photoKey,

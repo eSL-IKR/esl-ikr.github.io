@@ -1,22 +1,41 @@
 {
+  "id": "./",
+  "name": "eSL-IKR: Portal Pembelajaran Teknologi Komputer Rangkaian",
   "short_name": "eSL-IKR",
-  "name": "eSL-IKR – eSmart Learning-IKR",
+  "description": "Portal e-pembelajaran interaktif Teknologi Komputer Rangkaian ADTEC JTM Kampus Sandakan merangkumi 16 modul, nota visual, kuiz Smart Mastery dan makmal 3D.",
+  "lang": "ms",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#081329",
+  "background_color": "#081329",
+  "categories": ["education"],
   "icons": [
     {
       "src": "eSL-IKR-favicon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "eSL-IKR-favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "eSL-IKR-favicon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "eSL-IKR-favicon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
-  ],
-  "start_url": "./",
-  "display": "standalone",
-  "theme_color": "#081329",
-  "background_color": "#081329"
+  ]
 }

@@ -4,6 +4,8 @@ import ManualLogo from './ManualLogo';
 import ProgressBackup from './ProgressBackup';
 import { MODULE_NAMES, rankSearch } from './ux-patch/student-search';
 import { openAdminModal } from './mastery/adminMode.js';
+import PwaInstallButton from './pwa/PwaInstallButton';
+import { openPwaModal } from './pwa/pwaManager';
 
 /** Single persistent responsive header with original search and progress backup. */
 export default function StudioNav({ modules, onModule, onLab, onHome, onSemester, onGuide, onChooseLab, onMastery, activeNav }) {
@@ -41,6 +43,7 @@ export default function StudioNav({ modules, onModule, onLab, onHome, onSemester
     { id: 'mastery', title: 'Smart Mastery System', description: 'Analisis penguasaan topik, kesilapan saya, sejarah dan laporan prestasi', run: onMastery || onHome },
     { id: 'semester', title: 'Pilih semester', run: onSemester },
     { id: 'panduan', title: 'Panduan pengguna dan FAQ', run: onGuide },
+    { id: 'pwa-install', title: 'Pasang Aplikasi Telefon & Mod Luar Talian (PWA)', description: 'Install ke Android atau iPhone dan simpan 16 modul untuk ulang kaji tanpa internet', run: openPwaModal },
     { id: 'cabling', title: 'Structured Cabling 3D', description: 'RJ45 crimping patch panel kabel rangkaian', run: () => { window.location.href = `${import.meta.env.BASE_URL}structured-cabling/index.html`; } },
     { id: 'lab', title: 'Makmal PC 3D · Perkakasan', run: () => onLab('') },
     { id: 'software', title: 'Makmal PC 3D · Perisian', run: () => onLab('perisian') },
@@ -104,7 +107,7 @@ export default function StudioNav({ modules, onModule, onLab, onHome, onSemester
         <span>Cari modul atau topik...</span><kbd>Ctrl K</kbd>
       </button>
       <button type="button" className="eslr-help" onClick={onGuide} aria-current={current('Panduan')} aria-label="Panduan pengguna" title="Panduan pengguna"><CircleHelp size={21}/></button>
-      <div className="studio-tools"><ProgressBackup /></div>
+      <div className="studio-tools"><PwaInstallButton /><ProgressBackup /></div>
     </nav>
     <nav className="studio-bottom" aria-label="Navigasi telefon dan tablet">
       {links.map(({label,Icon,run}) => <button type="button" key={label} onClick={run} aria-current={label==='Carian'?undefined:current(label)} aria-pressed={label==='Carian'?open:undefined}><Icon size={22} aria-hidden="true"/><span>{label}</span></button>)}
